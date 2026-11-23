@@ -1,11 +1,10 @@
 'use client'
-import {Fragment,useRef,useState,type DragEvent,type KeyboardEvent,type PointerEvent} from 'react'
+import {Fragment,useRef,useState,type PointerEvent} from 'react'
 import type {TesterActor} from '../../lib/tester/model'
 import {CastingTip} from './CastingTips'
 import ActorPortrait from './ActorPortrait'
+import {useRoleDrag} from './RoleDropBoard'
 
-const actorDragType='application/x-wilderleague-actor'
-type Drag = {actor:TesterActor; method:'native'|'touch'|'keyboard'}
 type Point = {x:number; y:number}
 type Props = {
   guideStep:'role'|'actor'|'review'|null
@@ -17,132 +16,77 @@ type Props = {
   picks:string[]
   detailFor:(actor:TesterActor)=>string|undefined
   onInspect:(actor:TesterActor)=>void
-  onCast:(id:string)=>void
 }
 
-export default function ActorCastingTray({guideStep,hasPicks,candidates,suggestedCount,roleName,pickedActor,picks,detailFor,onCast,onInspect}:Props) {
-  const slot=useRef<HTMLDivElement>(null)
-  const keyboardSource=useRef<HTMLButtonElement|null>(null)
+export default function ActorCastingTray({guideStep,hasPicks,candidates,suggestedCount,roleName,pickedActor,picks,detailFor,onInspect}:Props) {
+  const {drag,begin,cancel,finish,highlight,roleAt,pickWithKeyboard}=useRoleDrag()
   const pointer=useRef<{id:number; start:Point; lifted:boolean}|null>(null)
-  const [drag,setDrag]=useState<Drag|null>(null)
-  const [over,setOver]=useState(false)
   const [point,setPoint]=useState<Point|null>(null)
 
   function endDrag() {
     pointer.current=null
-    setDrag(null)
-    setOver(false)
     setPoint(null)
+    cancel()
   }
-  function acceptsNative(event:DragEvent) {
-    return drag?.method==='native' && event.dataTransfer.types.includes(actorDragType)
-  }
-  function isInsideSlot(x:number,y:number) {
-    const rect=slot.current?.getBoundingClientRect()
-    return !!rect && x>=rect.left && x<=rect.right && y>=rect.top && y<=rect.bottom
-  }
-  function moveGrip(event:PointerEvent,actor:TesterActor) {
+  function moveCard(event:PointerEvent,actor:TesterActor) {
     const held=pointer.current
     if (!held || held.id!==event.pointerId) return
     const x=event.clientX,y=event.clientY
     if (!held.lifted) {
       if (Math.hypot(x-held.start.x,y-held.start.y)<8) return
       held.lifted=true
-      setDrag({actor,method:'touch'})
+      begin(actor.id,'pointer')
     }
     setPoint({x,y})
-    setOver(isInsideSlot(x,y))
+    highlight(roleAt(x,y))
   }
-  function finishGrip(event:PointerEvent,actor:TesterActor) {
+  function dropCard(event:PointerEvent) {
     const held=pointer.current
     if (!held || held.id!==event.pointerId) return
-    if (held.lifted && isInsideSlot(event.clientX,event.clientY)) onCast(actor.id)
-    endDrag()
-  }
-  function useSlotKey(event:KeyboardEvent) {
-    if (drag?.method!=='keyboard' || !['Enter',' ','Escape'].includes(event.key)) return
-    event.preventDefault()
-    if (event.repeat) return
-    if (event.key!=='Escape') onCast(drag.actor.id)
-    endDrag()
-    keyboardSource.current?.focus({preventScroll:true})
+    if (held.lifted) finish(roleAt(event.clientX,event.clientY))
+    pointer.current=null
+    setPoint(null)
   }
 
+  const movingActor=drag?.method==='pointer' ? candidates.find(actor=>actor.id===drag.actorId) : undefined
   const firstAvailable=candidates.find(actor=>!picks.includes(actor.id))
   return <div className="cast-tray">
-    {drag ? <CastingTip target="slot" heading={'Cast '+drag.actor.name+' here.'}
-      message={drag.method==='keyboard'?'Press Space or Enter to confirm. Escape cancels.':'Release over the outlined slot for '+roleName+'.'}/> :
+    {drag ? null :
      guideStep==='review' ? <CastingTip target="review" heading="Your cast is ready." message="Review your lineup and add a pitch for your choices."/> :
      guideStep==='actor' && firstAvailable ? <CastingTip key={firstAvailable.id} target="actor" heading={'Who plays '+roleName+'?'}
-       message="Drag the actor’s card into the outlined slot. Release it when the slot lights up." prefer="below"/> :
+       message="Drag the actor’s card onto the character you want to cast." prefer="below"/> :
      guideStep==='role' ? <CastingTip target="role" heading={hasPicks?'Choose your next role.':'Choose a role.'}
        message={hasPicks?'Select another character to keep casting.':roleName+' is selected. You can start here or pick another character.'}/> : null}
     <p className="cast-instructions">
-      Select a role, then drag <span className="mouse-instruction">an actor’s headshot</span><span className="touch-instruction">the Drag handle on an actor card</span> into the outlined slot.
+      Drag <span className="mouse-instruction">an actor card</span><span className="touch-instruction">an actor’s photo or Drag handle</span> onto the role you want to cast.
     </p>
-    <div ref={slot} data-casting-tip="slot" className={'cast-slot'+(drag?' ready':'')+(over?' over':'')}
-      role="group" aria-label={'Casting slot for '+roleName} tabIndex={-1}
-      onKeyDown={useSlotKey} onBlur={()=>{if(drag?.method==='keyboard') endDrag()}}
-      onDragOver={event=>{
-        if (!acceptsNative(event)) return
-        event.preventDefault()
-        event.dataTransfer.dropEffect='copy'
-        setOver(true)
-      }}
-      onDragLeave={event=>{
-        if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setOver(false)
-      }}
-      onDrop={event=>{
-        if (!acceptsNative(event) || !drag) return
-        event.preventDefault()
-        if (event.dataTransfer.getData(actorDragType)===drag.actor.id) onCast(drag.actor.id)
-        endDrag()
-      }}>
-      {pickedActor
-        ? <ActorPortrait name={pickedActor.name} src={pickedActor.image} className="slot-photo" compact draggable={false}/>
-        : <span className="slot-arrow" aria-hidden="true">↓</span>}
-      <span className="slot-label"><small>Selected role</small><strong>{roleName}</strong></span>
-      <span className="slot-action" aria-live="polite">{drag?.method==='keyboard'
-        ? 'Press Space to cast '+drag.actor.name+' · Esc to cancel'
-        : over && drag ? 'Release to cast '+drag.actor.name
-        : pickedActor ? 'Drop to replace '+pickedActor.name : 'Drop an actor here'}</span>
-    </div>
-    <span className="casting-sr-only" id="actor-key-help">Press Space to pick up this actor. In the highlighted slot, press Space to drop or Escape to cancel.</span>
+    <span className="casting-sr-only" id="actor-key-help">Press Space or Enter to pick up this actor. Use the arrow keys to choose a role, then Space or Enter to cast. Escape cancels.</span>
     <div className="actors">{candidates.map((actor,index)=>{
       const chosen=pickedActor?.id===actor.id
-      const used=!chosen && picks.includes(actor.id)
+      const used=picks.includes(actor.id)
       return <Fragment key={actor.id}>
         {suggestedCount>0 && index===0 && <h3 className="pool-group-heading">Suggested for {roleName}</h3>}
         {suggestedCount>0 && index===suggestedCount && <h3 className="pool-group-heading">More actors</h3>}
-        <div className="candidate-card"><button  data-casting-tip={actor.id===firstAvailable?.id?'actor':undefined} type="button" disabled={used} draggable={!used}
-        className={'actor-drag'+(chosen?' chosen':'')} aria-label={'Drag '+actor.name+' to cast '+roleName} aria-describedby="actor-key-help"
+        <div className="candidate-card"><button data-casting-tip={actor.id===firstAvailable?.id?'actor':undefined} type="button" disabled={used} draggable={false}
+        className={'actor-drag'+(chosen?' chosen':'')} aria-label={'Drag '+actor.name+' onto a role'} aria-describedby="actor-key-help"
         onKeyDown={event=>{
           if (event.key!==' ' && event.key!=='Enter') return
           event.preventDefault()
           if (event.repeat || used) return
-          keyboardSource.current=event.currentTarget
-          setDrag({actor,method:'keyboard'})
-          setOver(true)
-          slot.current?.focus()
+          pickWithKeyboard(actor.id,event.currentTarget)
         }}
-        onDragStart={event=>{
-          if (used || pointer.current) {event.preventDefault();return}
-          event.dataTransfer.setData(actorDragType,actor.id)
-          event.dataTransfer.effectAllowed='copy'
-          setDrag({actor,method:'native'})
+        onPointerDown={event=>{
+          if (used || !event.isPrimary || event.button!==0 || pointer.current) return
+          if (event.pointerType==='touch' && !(event.target instanceof Element && event.target.closest('.candidate-photo, .actor-grip'))) return
+          event.preventDefault()
+          event.currentTarget.setPointerCapture(event.pointerId)
+          pointer.current={id:event.pointerId,start:{x:event.clientX,y:event.clientY},lifted:false}
         }}
-        onDragEnd={endDrag}>
+        onPointerMove={event=>moveCard(event,actor)}
+        onPointerUp={dropCard}
+        onPointerCancel={endDrag} onLostPointerCapture={()=>{if (pointer.current) endDrag()}}>
         <ActorPortrait name={actor.name} src={actor.image} className="candidate-photo" draggable={false} eager={index<6}/>
-        {!used && <span className="actor-grip" aria-hidden="true"
-          onPointerDown={event=>{
-            if (event.pointerType==='mouse' || !event.isPrimary || pointer.current) return
-            event.preventDefault()
-            event.currentTarget.setPointerCapture(event.pointerId)
-            pointer.current={id:event.pointerId,start:{x:event.clientX,y:event.clientY},lifted:false}
-          }}
-          onPointerMove={event=>moveGrip(event,actor)}
-          onPointerUp={event=>finishGrip(event,actor)}
-          onPointerCancel={endDrag} onLostPointerCapture={()=>{if (pointer.current) endDrag()}}>
+        {!used && <span className="actor-grip" aria-hidden="true">
           <i/>Drag
         </span>}
         <span className="actor-card-copy">
@@ -156,7 +100,9 @@ export default function ActorCastingTray({guideStep,hasPicks,candidates,suggeste
       </div>
       </Fragment>
     })}</div>
-    {point && drag?.method==='touch' && <span className="touch-drag-label" aria-hidden="true"
-      style={{left:point.x,top:point.y}}>{drag.actor.name}</span>}
+    {point && movingActor && <span className="moving-actor-card" aria-hidden="true" style={{left:point.x,top:point.y}}>
+      <ActorPortrait name={movingActor.name} src={movingActor.image} className="moving-actor-photo" compact draggable={false}/>
+      <strong>{movingActor.name}</strong>
+    </span>}
   </div>
 }

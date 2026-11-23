@@ -5,10 +5,10 @@ import './tutorial.css'
 const lessons = [
   {
     clip:'drag', label:'Drag & drop', title:'Give Sam Vimes a new face.',
-    text:'Pick a title in the casting room, then select a character. In Guards! Guards!, we’re giving Sam Vimes to Ryan Gosling.',
-    tip:'Click and hold the actor’s name or headshot. Drag the card into the outlined role, then release the mouse button.',
-    detail:'Using a keyboard? Tab to the actor, press Space to pick up the card, then press Space again to drop it.',
-    cues:[[0,'Point to Ryan Gosling’s card.'],[2.1,'Click and hold. Drag the card into the Sam Vimes slot.'],[5.8,'Release the mouse button to cast Gosling as Vimes.']],
+    text:'Pick a title in the casting room. In Guards! Guards!, we’re giving Sam Vimes to Ryan Gosling.',
+    tip:'Click and hold Ryan Gosling’s card. Drag it onto Sam Vimes and release.',
+    detail:'Using a keyboard? Press Space on the actor, use the arrow keys to choose the role, then press Space to cast.',
+    cues:[[0,'Point to Ryan Gosling’s card.'],[2.1,'Click and hold. Drag the card onto Sam Vimes.'],[5.8,'Release the mouse button to cast Gosling as Vimes.']],
   },
   {
     clip:'name', label:'Search by name', title:'Know who you want?',
@@ -49,10 +49,10 @@ function LessonPlayer({lesson}:{lesson:Lesson}) {
   },[])
   const cue=lesson.cues.filter(([start])=>time>=start).at(-1) ?? lesson.cues[0]
   const base='/tutorial/'+lesson.clip
-  const revision=lesson.clip==='drag'?'?v=mouse':lesson.clip==='ai'?'?v=ai-search':''
+  const revision=lesson.clip==='drag'?'?v=role-card':lesson.clip==='ai'?'?v=ai-search':''
   return <figure className="tutorial-player">
     <div className="tutorial-film-title"><span>Guards! Guards!</span><span>Sam Vimes</span></div>
-    <video ref={video} controls muted playsInline preload="metadata" poster={base+'.jpg'} src={base+'.mp4'+revision}
+    <video ref={video} controls muted playsInline preload="metadata" poster={base+'.jpg'+revision} src={base+'.mp4'+revision}
       width={768} height={450} aria-label={lesson.label+' screen demonstration'} aria-describedby="tutorial-instructions"
       onError={()=>setFailed(true)} onTimeUpdate={e=>setTime(e.currentTarget.currentTime)}>
       <track kind="captions" src={base+'.vtt'+revision} srcLang="en" label="English"/>

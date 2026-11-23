@@ -109,9 +109,9 @@ body:has(>.tester){margin:0;background:#09090b}
 .tester .actor-birth { opacity:.8; margin-top:3px; }
 .tester .actors .candidate-photo.photo-unavailable { display:grid; font-size:26px; }
 
-.tester .actors .actor-drag[draggable="true"] { cursor:grab; }
-.tester .actors .actor-drag[draggable="true"]:active { cursor:grabbing; }
-@media (min-width:761px) {
+.tester .actors .actor-drag:enabled { cursor:grab; }
+.tester .actors .actor-drag:enabled:active { cursor:grabbing; }
+@media (min-width:680px) {
   .tester .casting-roster { position:sticky; top:12px; }
   .tester .casting .casting-roster aside { max-height:72vh; overflow:auto; }
   .tester .casting-roster .original-photo { width:60px; height:76px; flex-basis:60px; }
@@ -120,27 +120,16 @@ body:has(>.tester){margin:0;background:#09090b}
   .tester .role-label strong { font-size:14px; }
 }
 
-.tester .role .active-role-label,
-.tester .slot-label small {
+.tester .role .active-role-label {
   display:block; color:var(--accent-hover); font-size:10px; font-weight:700;
   text-transform:uppercase; letter-spacing:.09em;
 }
 .tester .cast-instructions { margin:12px 0 8px; font-size:14px; }
-.tester .cast-slot {
-  position:sticky; top:8px; z-index:3; display:flex; gap:12px; align-items:center;
-  min-height:110px; padding:16px 18px; border:2px dashed var(--accent); border-radius:10px;
-  background:var(--panel); box-shadow:0 4px 12px #0005; scroll-margin-top:12px;
+.tester .casting-roster .role.drop-ready { border-style:dashed; border-color:var(--accent); }
+.tester .casting-roster .role.drop-over {
+  outline:3px solid var(--accent-hover); outline-offset:-3px; border-style:solid; background:var(--active);
 }
-.tester .slot-arrow {
-  display:grid; place-items:center; flex:none; width:48px; height:60px;
-  border-radius:6px; background:var(--active); color:var(--accent-hover); font-size:23px; line-height:1;
-}
-.tester .slot-photo { width:52px; height:66px; object-fit:cover; border-radius:5px; flex:none; }
-.tester .slot-label strong { display:block; font-size:20px; line-height:1.25; overflow-wrap:anywhere; }
-.tester .slot-action { margin-left:auto; text-align:right; font-size:14px; font-weight:600; }
-.tester .cast-slot.ready { background:var(--active); border-color:var(--accent-hover); }
-.tester .cast-slot.over { background:var(--accent-hover); color:var(--on-accent); border-style:solid; }
-.tester .cast-slot.over .slot-label small { color:var(--on-accent); }
+.tester .actor-drag .candidate-photo { touch-action:none; -webkit-user-select:none; user-select:none; }
 .tester .actor-grip {
   grid-area:2 / 1; align-self:start; display:flex; align-items:center; justify-content:center; gap:4px;
   min-height:24px; padding:4px; border-top:1px solid #ffffff38;
@@ -155,23 +144,26 @@ body:has(>.tester){margin:0;background:#09090b}
   position:absolute; height:1px; width:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
 }
 .tester .touch-instruction { display:none; }
-.tester .touch-drag-label {
+.tester .moving-actor-card {
+  display:flex; align-items:center; gap:6px; max-width:175px;
   position:fixed; z-index:15; pointer-events:none; transform:translate(-50%,calc(-100% - 14px));
   width:max-content; max-width:80vw; padding:6px 12px; border-radius:5px;
   background:var(--accent-hover); color:var(--on-accent); box-shadow:0 3px 12px #0006; font-weight:700;
 }
+.tester .moving-actor-card .moving-actor-photo { width:32px; height:40px; flex:none; object-fit:cover; border-radius:4px; }
+
 @media (any-pointer:coarse) {
   .tester .actor-grip { min-width:58px; min-height:44px; justify-content:center; }
   .tester .touch-instruction { display:inline; }
   .tester .mouse-instruction { display:none; }
 }
 @media (max-width:600px) {
-  .tester .cast-slot { top:4px; min-height:84px; gap:9px; padding:10px 12px; }
+
   .tester .cast-tray { --candidate-width:58px; --candidate-height:70px; }
-  .tester .slot-arrow { width:36px; height:44px; }
-  .tester .slot-photo { width:40px; height:50px; }
-  .tester .slot-action { max-width:46%; font-size:12px; }
-  .tester .slot-label strong { font-size:17px; }
+
+
+
+
   .tester .role-pick-photo { width:44px; height:56px; }
 }
 
@@ -192,7 +184,7 @@ body:has(>.tester){margin:0;background:#09090b}
 
 .tester.casting-screen main { max-width:1600px; padding-inline:clamp(16px,2.5vw,40px); }
 .tester .casting-navigation { display:flex; justify-content:space-between; align-items:center; }
-.tester .role-tools-toggle,.tester .mobile-role-picker { display:none; }
+.tester .role-tools-toggle { display:none; }
 .tester .casting {
   display:grid;
   grid-template-columns:clamp(190px,20vw,310px) minmax(0,1fr) clamp(224px,22vw,320px);
@@ -223,36 +215,35 @@ body:has(>.tester){margin:0;background:#09090b}
 .tester .pool-toolbar { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:4px 12px; }
 .tester .pool-toolbar p,.tester .pool-toolbar button { margin:0; padding:0; font-size:13px; }
 .tester .actor-pool .cast-instructions { margin:6px 0 8px; }
-.tester .actor-pool .cast-slot { min-height:82px; padding:10px 12px; }
 
-@media (max-width:979px) {
+
+@media (min-width:680px) and (max-width:979px) {
+  .tester .casting .role-search-panel { position:static; max-height:40dvh; }
   .tester .casting {
-    grid-template-columns:minmax(0,1fr) clamp(224px,30vw,280px);
-    grid-template-areas:"intro tools" "roster tools" "pool tools";
-    grid-template-rows:auto auto 1fr;
+    grid-template-columns:clamp(158px,24vw,230px) minmax(0,1fr);
+    grid-template-areas:"intro tools" "roster pool";
+    grid-template-rows:auto 1fr;
   }
-  .tester .casting .casting-roster { position:static; }
+}
+@media (max-width:679px) {
+  .tester .casting .casting-roster { position:sticky; top:0; z-index:4; background:var(--bg,#171419); }
   .tester .casting .casting-roster aside {
-    display:flex; max-height:none; overflow-x:auto; padding:2px 2px 6px;
+    display:flex; max-height:34dvh; overflow:auto; padding:2px 2px 6px;
   }
   .tester .casting .casting-roster .role { flex:0 0 176px; min-width:0; align-items:center; padding:7px; }
   .tester .casting-roster .original-photo,.tester .casting-roster .role-pick-photo { width:40px; height:50px; flex-basis:40px; }
-}
-@media (max-width:679px) {
   .tester .casting {
-    grid-template-columns:minmax(0,1fr); grid-template-areas:"intro" "tools" "roster" "pool";
-    grid-template-rows:auto; row-gap:8px;
+    display:flex; flex-direction:column; align-items:stretch; gap:8px;
   }
+  .tester .casting-intro { order:0; }
+  .tester .role-search-panel { order:1; }
+  .tester .casting-roster { order:2; }
+  .tester .actor-pool { order:3; }
   .tester.casting-screen header { padding:8px 16px; }
   .tester.casting-screen nav { width:100%; flex-wrap:nowrap; overflow-x:auto; padding-block:3px; }
   .tester.casting-screen nav button { flex:none; white-space:nowrap; padding-inline:6px; }
   .tester.casting-screen header .brand { padding-block:4px; }
-  .tester .actor-pool .cast-slot { min-height:64px; padding:8px 10px; }
-  .tester .casting .casting-roster aside { display:none; }
-  .tester .casting-roster .mobile-role-picker {
-    display:flex; gap:10px; align-items:center; margin:0;
-  }
-  .tester .mobile-role-picker select { flex:1; min-width:0; margin:0; padding:7px 10px; }
+
   .tester .casting-intro .roster-tools,.tester .casting-intro .draft-bar { font-size:13px; }
   .tester .casting-intro .roster-tools details { margin-block:2px; padding-block:2px; }
   .tester .role-tools-toggle { display:inline-block; padding:6px 10px; font-size:13px; }
