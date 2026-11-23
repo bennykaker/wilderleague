@@ -167,20 +167,24 @@ import fs from 'fs'
 import path from 'path'
 import Papa from 'papaparse'
 
-let _suggestions: Record<string, string>[] | null = null
+let suggestionsByTitle: Record<string, Record<string, string[]>> | undefined
+
+export function getAllTitleSuggestions() {
+  if (suggestionsByTitle) return suggestionsByTitle
+  const filePath = path.join(process.cwd(), 'data', 'role-suggestions.csv')
+  const result: Record<string, Record<string, string[]>> = {}
+  if (!fs.existsSync(filePath)) return result
+  const rows = Papa.parse<Record<string, string>>(fs.readFileSync(filePath, 'utf8'), {
+    header: true, skipEmptyLines: true,
+  }).data
+  for (const row of rows) {
+    const roles = result[row.movie_slug] ??= {}
+    roles[row.role_name] = (row.suggestions ?? '').split(';').map(name => name.trim()).filter(Boolean)
+  }
+  suggestionsByTitle = result
+  return result
+}
 
 export function getSuggestionsForTitle(slug: string): Record<string, string[]> {
-  if (!_suggestions) {
-    const filePath = path.join(process.cwd(), 'data', 'role-suggestions.csv')
-    if (!fs.existsSync(filePath)) return {}
-    const file = fs.readFileSync(filePath, 'utf8')
-    _suggestions = Papa.parse<Record<string, string>>(file, { header: true, skipEmptyLines: true }).data
-  }
-  const result: Record<string, string[]> = {}
-  _suggestions
-    .filter(r => r.movie_slug === slug)
-    .forEach(r => {
-      result[r.role_name] = (r.suggestions ?? '').split(';').map((s: string) => s.trim()).filter(Boolean)
-    })
-  return result
+  return getAllTitleSuggestions()[slug] ?? {}
 }

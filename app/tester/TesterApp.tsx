@@ -17,7 +17,8 @@ import BringBack from './BringBack'
 import Landing from './Landing'
 import CastingFeedback from './CastingFeedback'
 import {literaryChallenge,literaryTitles} from '../../lib/tester/books'
-import {shuffleSuggestions} from '../../lib/tester/suggestions'
+import {shuffleSuggestions,suggestForRole,type RoleShortlists} from '../../lib/tester/suggestions'
+import {useCastingResource} from './useCastingResource'
 import {describeActors} from '../../lib/tester/description-search'
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {JOURNEY_KEY,emptyJourney,restoreJourney,sampleResult,recordResult,continueJourney,type Journey} from '../../lib/tester/journey'
@@ -34,6 +35,7 @@ function CastCredit({role,actor}:{role:TesterRole;actor:TesterActor|undefined}){
    <span><span>{role.name}</span><strong>{actor.name}</strong></span>
  </p>
 }
+const readShortlists=(body:unknown)=>body as RoleShortlists
 const actorNameKey=(name:string)=>name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()
 type RoomProps = {
  data:Catalogue; publicMode?:boolean; initialMode:'library'|'guided'; initialTitle:string; picker:PickerControls
@@ -79,6 +81,18 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
   if(preferBundledPhotos)shuffled.sort((a,b)=>Number(hasBundledPortrait(b.name))-Number(hasBundledPortrait(a.name)))
   return shuffled
  },[eligibleActors,suggestionSeed,role,preferBundledPhotos])
+ const selectedRole=challenge.roles[role]
+ const browsing=view==='cast'&&!search.trim()
+ const shortlists=useCastingResource('/role-shortlists.json',view==='cast',readShortlists)
+ const shortlist=useMemo(()=>browsing&&selectedRole
+  ?suggestForRole(mixedActors,challenge,selectedRole,picks,shortlists.value,actorsByName.get(actorNameKey(selectedRole.originalActor)))
+  :[],[browsing,mixedActors,challenge,selectedRole,picks,shortlists.value,actorsByName])
+ const shortlistReasons=new Map(shortlist.map(match=>[match.actor.id,match.reason]))
+ const browsePool=useMemo(()=>{
+  if(!shortlist.length)return mixedActors
+  const ids=new Set(shortlist.map(match=>match.actor.id))
+  return [...shortlist.map(match=>match.actor),...mixedActors.filter(actor=>!ids.has(actor.id))]
+ },[shortlist,mixedActors])
  const pickedActor=actors.get(picks[role])
  const descriptionQuery=description?search:''
  const suggestions=useMemo(()=>describeActors(eligibleActors,descriptionQuery),[eligibleActors,descriptionQuery])
@@ -87,7 +101,7 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
  const reasons=new Map(suggestions.matches.map(m=>[m.actor.id,m.reasons.join(' · ')]))
  const nameQuery=description?'':actorNameKey(search)
  const matchingNames=useMemo(()=>nameQuery?eligibleActors.filter(actor=>actorNameKey(actor.name).includes(nameQuery)):[],[eligibleActors,nameQuery])
- const pool=activeAI?activeAI.matches.map(m=>actors.get(m.id)!).filter(Boolean):!search.trim()?mixedActors:description?suggestions.matches.map(m=>m.actor):matchingNames
+ const pool=activeAI?activeAI.matches.map(m=>actors.get(m.id)!).filter(Boolean):!search.trim()?browsePool:description?suggestions.matches.map(m=>m.actor):matchingNames
  async function run(fn:()=>Promise<void>){setBusy(true);setNotice('');try{await fn()}catch(e){setNotice((e as Error).message)}finally{setBusy(false)}}
  useEffect(()=>{refreshSuggestions();let restored=emptyJourney();try{if(publicMode||new URLSearchParams(location.search).get('landing')!=='1')restored=restoreJourney(localStorage.getItem(JOURNEY_KEY),initialData)}catch{}setJourney(restored);setGuided(initialMode==='guided'&&restored.stage<3);const result=initialMode==='guided'&&restored.results[restored.stage];if(result){setChallengeId(result.challengeId);setPicks(result.picks);setPitch(result.pitch);setView('result')}
  api('me').then(d=>setUser(d.user)).catch(()=>setNotice('Account service unavailable. You can still build a cast.'));const id=new URLSearchParams(location.search).get('cast');const slug=initialTitle||new URLSearchParams(location.search).get('title');if(id)api('cast?id='+encodeURIComponent(id)).then(d=>openCast(d.cast)).catch(e=>setNotice(e.message));else if(slug)void openTitle(slug);else {const params=new URLSearchParams(location.search);const board=params.get('board');if(board)openBoard(board,params.get('category')==='hear'?'hear':'best')}},[])
@@ -236,9 +250,9 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
    {eligibleActors.length.toLocaleString('en-US')} {partialCatalogue?'starter actors available':'actors in this pool'}.
  </p>{!search.trim()&&<button className="plain" onClick={refreshSuggestions}>Show a different mix ↻</button>}</div>
  {complete&&<a className="review-cast-link" data-casting-tip="review" href="#finish-casting">Review your cast ↓</a>}
- <ActorCastingTray guideStep={searchHelp?null:complete?'review':actorTip?'actor':'role'} hasPicks={filledRoles.length>0} key={challenge.id+'/'+challenge.roles[role].id} candidates={pool.slice(0,limit)}
+ <ActorCastingTray guideStep={searchHelp?null:complete?'review':actorTip?'actor':'role'} hasPicks={filledRoles.length>0} key={challenge.id+'/'+challenge.roles[role].id} candidates={pool.slice(0,limit)} suggestedCount={shortlist.length}
    onInspect={setInspectedActor} roleName={challenge.roles[role].name} pickedActor={pickedActor} picks={picks} onCast={castActor}
-   detailFor={a=>activeAI?activeAI.matches.find(m=>m.id===a.id)?.reason:description&&search.trim()?reasons.get(a.id):a.knownFor||a.nationality}/>
+   detailFor={a=>activeAI?activeAI.matches.find(m=>m.id===a.id)?.reason:description&&search.trim()?reasons.get(a.id):shortlistReasons.get(a.id) || a.knownFor || a.nationality}/>
  {!pool.length&&<p>{description?'No catalogue matches in this actor pool. Try a broader description or switch to name search.':'No matches. Try another name.'}</p>}{pool.length>limit&&<button onClick={()=>setLimit(limit+24)}>Show more actors</button>}</section></div><section id="finish-casting" className="finish"><h2>{canSave?'Your cast':'Make your case'}</h2>{challenge.literary&&<p className="muted">Your draft keeps your place on this device. You can share after casting one role.</p>}{filledRoles.length>0&&<div className="cast-summary">{challenge.roles.map((r,i)=>picks[i]&&<CastCredit key={r.id} role={r} actor={actors.get(picks[i])}/>)}</div>}<label>Why these choices? <span className="muted">Optional · {pitch.length}/1,000</span><textarea value={pitch} maxLength={1000} placeholder="Tell people what you see in this cast." onChange={e=>{setPitch(e.target.value);setReady(true);setSaved(null)}}/></label>{guided?<div className="actions"><button className="primary" disabled={!complete||busy} onClick={showResult}>Finish cast & see sample score →</button></div>:<div className="actions"><button disabled={!canSave||busy} onClick={()=>save(false)}>Save privately</button><button className="primary" disabled={!canSave||busy} onClick={()=>save(true)}>{initialData.challenges.some(c=>c.id===challengeId)?'Submit to leaderboards':'Share this cast'}</button><button disabled={!canSave||busy} onClick={()=>download('image')}>Download cast image</button><button disabled={!canSave||busy} onClick={()=>download('analysis')}>Take this cast to your AI</button></div>}{complete&&<><CastingFeedback key={JSON.stringify(payload)} payload={payload}/><BringBack key={JSON.stringify(payload)} snapshot={{challenge,actors:picks.map(id=>actors.get(id)!),pitch:pitch.trim()}} catalogue={data} onApply={next=>{setPicks(next);setReady(true);setSaved(null);setView('cast');setNotice('Accepted AI suggestions applied to your draft. Save when you are ready.')}}/></>}{!complete&&!challenge.literary&&<p>Choose all {challenge.roles.length} roles to finish your cast.</p>}{guided?<p className="sample-label">Sample scores demonstrate the flow; they do not assess your choices. No account required.</p>:<p className="muted">Saving is private. Sharing makes your cast and username visible to other users. {hasLeaderboard(challenge)&&<>Sharing this cast enters it on both the Best Cast and Hear Me Out boards and sends the cast and rationale to Anthropic so {AI_NAME} can score both categories.</>}</p>}{saved?.published&&hasLeaderboard(challenge)&&<button onClick={()=>openBoard(challengeId)}>View this leaderboard</button>}{saved?.published&&<button onClick={()=>run(async()=>{await navigator.clipboard.writeText(`${location.origin}/tester?cast=${saved.id}`);setNotice('Cast link copied. Share it with someone to show them your cast.')})}>Copy cast link</button>}</section></>}
  {(view==='board'||view==='mine')&&<><h1>{view==='mine'?'My casts':'Leaderboards'}</h1>{view==='board'&&<><BoardPicker id={boardId} select={id=>openBoard(id,category)} books={boardBooks} challenges={initialData.challenges}/>
  <h2>{boardTitle}</h2>{rankedRoster&&<p>{rankedRoster.season} · {rankedRoster.rule}</p>}<button onClick={castBoardTitle}>Cast your own ensemble</button><div className="actions"><button aria-pressed={category==='best'} className={category==='best'?'primary':''} onClick={()=>openBoard(boardId,'best')}>Best Cast</button><button aria-pressed={category==='hear'} className={category==='hear'?'primary':''} onClick={()=>openBoard(boardId,'hear')}>Hear Me Out</button></div><p>{category==='best'?'Which ensemble would you most want to watch?':'Which unexpected cast has won you over?'}</p><p className="muted">Each account can upvote or downvote a cast once per category. Select your vote again to remove it. {AI_NAME} (the AI) sets the starting score. From 21 votes on an individual cast in this category, member approval and {AI_NAME} each count for 50%. Ties go to the earlier cast.</p></>}{listState==='loading'&&<p role="status">Loading casts…</p>}{listState==='failed'&&<button onClick={()=>{setNotice('');setBoardRevision(n=>n+1)}}>Retry loading casts</button>}{listState==='ready'&&!records.length&&<div className="empty"><h2>{view==='mine'?'No saved casts yet.':'No casts submitted yet.'}</h2><p>Build a cast and {view==='mine'?'save it here.':'be the first to submit it.'}</p><button onClick={()=>view==='board'?castBoardTitle():start(challengeId)}>Start casting</button></div>}<div className="entries">{records.map((c,i)=><article key={c.id}><p className="eyebrow">{view==='board' && c.rating?.score!=null?`#${i+1} · `:''}{c.ownerId===houseId?'Wilder League · Starter cast':c.username+' · '+(c.published?'PUBLIC':'PRIVATE')}</p><h2>{c.snapshot.challenge.title}</h2><div className="cast-summary">{c.snapshot.challenge.roles.map((r,j)=><CastCredit key={r.id} role={r} actor={c.snapshot.actors[j]}/>)}</div>{c.snapshot.pitch&&<blockquote>{c.snapshot.pitch}</blockquote>}<div className="actions"><button onClick={()=>openCast(c)}>Open cast</button></div>{view==='board'&&c.rating?<BoardBallot starter={c.ownerId===houseId} rating={c.rating} disabled={busy||c.ownerId===user?.id} onVote={direction=>vote(c,direction)}/>:<small>Best Cast upvotes · {c.best} · Hear Me Out upvotes · {c.hear}</small>}</article>)}</div></>}

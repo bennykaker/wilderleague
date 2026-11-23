@@ -1,6 +1,6 @@
 import type {TesterActor} from './model'
 const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
-const groups:Record<string,string[]>={
+export const performanceStyles:Record<string,string[]>={
  angry:['angry','anger','rage','furious','fury','explosive','fiery','ferocious','intense','intensity'],
  funny:['funny','comedy','comic','comedic','humor','humour','witty','wit'],
  warm:['warm','warmth','gentle','gentleness','kindness','empathetic','empathy'],
@@ -17,7 +17,7 @@ const escape=(s:string)=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
 function has(text:string,term:string){return new RegExp('(^|[^a-z])'+escape(term)+'($|[^a-z])').test(normalize(text))}
 export function extractDescriptionTags(keywords:string,profile:string):string[]{
  const text=normalize(keywords+'; '+profile),tags:string[]=[]
- for(const term of new Set(Object.values(groups).flat())){
+ for(const term of new Set(Object.values(performanceStyles).flat())){
   const re=new RegExp('(^|[^a-z])'+escape(term)+'(?=$|[^a-z])','g')
   for(const m of text.matchAll(re)){const before=text.slice(Math.max(0,(m.index||0)-35),m.index).split(/[.;!?]/).pop()||'';if(!/\b(not|never|without|lacks|no)\b(?:\W+\w+){0,3}\W*$/.test(before)){tags.push(term);break}}
  }
@@ -31,14 +31,14 @@ export function describeActors(actors:TesterActor[],query:string):{matches:Descr
  // Specific phrases precede their broader components.
  for(const term of [...ethnicityTerms].sort((a,b)=>b.length-a.length))if(consume([term]))filters.push({test:a=>has(a.ethnicity||'',term)?`Catalogue background: ${a.ethnicity}`:null})
  for(const [label,values] of Object.entries(nationalities))if(consume([label]))filters.push({test:a=>a.nationality.split(/[,;/|]/).some(n=>values.includes(normalize(n.trim())))?`Catalogue nationality: ${a.nationality}`:null})
- for(const [label,terms] of Object.entries(groups))if(consume(terms))filters.push({test:a=>{const found=(a.descriptionTags||[]).filter(t=>terms.includes(t));return found.length?`Performance description: ${found.slice(0,3).join(', ')}`:null}})
+ for(const [label,terms] of Object.entries(performanceStyles))if(consume(terms))filters.push({test:a=>{const found=(a.descriptionTags||[]).filter(t=>terms.includes(t));return found.length?`Performance description: ${found.slice(0,3).join(', ')}`:null}})
  if(consume(['actress','woman','female']))filters.push({test:a=>a.gender==='female'?'Catalogue: female':null})
  if(consume(['man','male']))filters.push({test:a=>a.gender==='male'?'Catalogue: male':null})
  rest=rest.replace(/\b(i|want|need|looking|look|find|me|for|an|a|the|actor|actors|someone|who|can|play|be|is|with|and|very|really|quite|sort|of|please|feel|feels|style|screen|presence)\b/g,' ')
  const unrecognized=rest.split(/[^a-z-]+/).filter(Boolean)
  if(!filters.length||unrecognized.length)return {matches:[],unrecognized}
  const matches=actors.flatMap(actor=>{const reasons=filters.map(f=>f.test(actor));return reasons.every(Boolean)?[{actor,reasons:reasons as string[]}]:[]})
- const relevantGroups=Object.values(groups).filter(terms=>terms.some(t=>has(query,t)))
+ const relevantGroups=Object.values(performanceStyles).filter(terms=>terms.some(t=>has(query,t)))
  const exact=new Set(relevantGroups.flat().filter(t=>has(query,t)))
  const ranks=new Map(matches.map(({actor})=>[actor.id,relevantGroups.reduce((total,terms)=>total+(actor.descriptionTags||[]).filter(t=>terms.includes(t)).reduce((score,t)=>score+(exact.has(t)?20:Math.max(1,terms.length-terms.indexOf(t))),0),0)]))
  matches.sort((a,b)=>(ranks.get(b.actor.id)||0)-(ranks.get(a.actor.id)||0))

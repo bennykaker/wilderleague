@@ -1,5 +1,5 @@
 'use client'
-import {useRef,useState,type DragEvent,type KeyboardEvent,type PointerEvent} from 'react'
+import {Fragment,useRef,useState,type DragEvent,type KeyboardEvent,type PointerEvent} from 'react'
 import type {TesterActor} from '../../lib/tester/model'
 import {CastingTip} from './CastingTips'
 import ActorPortrait from './ActorPortrait'
@@ -10,6 +10,7 @@ type Point = {x:number; y:number}
 type Props = {
   guideStep:'role'|'actor'|'review'|null
   hasPicks:boolean
+  suggestedCount:number
   candidates:TesterActor[]
   roleName:string
   pickedActor?:TesterActor
@@ -19,7 +20,7 @@ type Props = {
   onCast:(id:string)=>void
 }
 
-export default function ActorCastingTray({guideStep,hasPicks,candidates,roleName,pickedActor,picks,detailFor,onCast,onInspect}:Props) {
+export default function ActorCastingTray({guideStep,hasPicks,candidates,suggestedCount,roleName,pickedActor,picks,detailFor,onCast,onInspect}:Props) {
   const slot=useRef<HTMLDivElement>(null)
   const keyboardSource=useRef<HTMLButtonElement|null>(null)
   const pointer=useRef<{id:number; start:Point; lifted:boolean}|null>(null)
@@ -110,7 +111,10 @@ export default function ActorCastingTray({guideStep,hasPicks,candidates,roleName
     <div className="actors">{candidates.map((actor,index)=>{
       const chosen=pickedActor?.id===actor.id
       const used=!chosen && picks.includes(actor.id)
-      return <div className="candidate-card" key={actor.id}><button data-casting-tip={actor.id===firstAvailable?.id?'actor':undefined} type="button" disabled={used} draggable={!used}
+      return <Fragment key={actor.id}>
+        {suggestedCount>0 && index===0 && <h3 className="pool-group-heading">Suggested for {roleName}</h3>}
+        {suggestedCount>0 && index===suggestedCount && <h3 className="pool-group-heading">More actors</h3>}
+        <div className="candidate-card"><button  data-casting-tip={actor.id===firstAvailable?.id?'actor':undefined} type="button" disabled={used} draggable={!used}
         className={'actor-drag'+(chosen?' chosen':'')} aria-label={'Drag '+actor.name+' to cast '+roleName} aria-describedby="actor-key-help"
         onKeyDown={event=>{
           if (event.key!==' ' && event.key!=='Enter') return
@@ -150,6 +154,7 @@ export default function ActorCastingTray({guideStep,hasPicks,candidates,roleName
       <button type="button" className="analysis-trigger" aria-haspopup="dialog" aria-label={'Actor analysis for '+actor.name}
         onClick={()=>onInspect(actor)}>Actor analysis</button>
       </div>
+      </Fragment>
     })}</div>
     {point && drag?.method==='touch' && <span className="touch-drag-label" aria-hidden="true"
       style={{left:point.x,top:point.y}}>{drag.actor.name}</span>}
