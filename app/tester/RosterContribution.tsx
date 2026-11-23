@@ -7,6 +7,7 @@ export default function RosterContribution({challenge,roleName}:{challenge:Chall
  const [name,setName] = useState(roleName)
  const [state,setState] = useState<'idle'|'sending'|'done'>('idle')
  const [error,setError] = useState('')
+ const [receiptFailed,setReceiptFailed] = useState(false)
  async function submit(e:React.FormEvent<HTMLFormElement>) {
    e.preventDefault()
    if(state==='sending')return
@@ -15,13 +16,15 @@ export default function RosterContribution({challenge,roleName}:{challenge:Chall
    setState('sending');setError('')
    try {
      const res=await fetch('/api/preview/contributions',{method:'POST',body:form})
-     if (!res.ok) {const message=await res.json().catch(()=>({}));throw new Error(message.error||'Could not send your submission. Please try again.')}
+     const result=await res.json()
+     if (!res.ok) throw new Error(result.error||'Could not send your submission. Please try again.')
+     setReceiptFailed(result.receiptSent===false)
      setState('done')
    } catch(err) {setError((err as Error).message);setState('idle')}
  }
  return <details className="roster-contribution" onToggle={e=>{if(e.currentTarget.open&&!kind)setName(roleName)}}>
    <summary>Send fan art or suggest a roster change</summary>
-   {state==='done'?<div role="status"><p>Thank you. Your submission is in the review queue for {challenge.title}.</p><button onClick={()=>{setState('idle');setKind('')}}>Send another</button></div>:<form onSubmit={submit}>
+   {state==='done'?<div role="status"><p>Thank you. Your submission is in the review queue for {challenge.title}.</p>{receiptFailed&&<p>Your artwork arrived, but we couldn’t email your confirmation.</p>}<button onClick={()=>{setState('idle');setKind('')}}>Send another</button></div>:<form onSubmit={submit}>
      <label>What would you like to send?<select value={kind} disabled={state==='sending'} onChange={e=>{const value=e.target.value as typeof kind;setKind(value);setName(value==='add'?'':roleName);setError('')}} required><option value="">Choose a contribution</option><option value="art">Original fan art</option><option value="add">Add a missing character</option><option value="remove">Remove a minor or unrelated character</option><option value="correct">Correct a character’s name or details</option></select></label>
      {kind&&<fieldset disabled={state==='sending'}><legend>{challenge.title}</legend>
        <label>Character{kind==='add'||kind==='art'?<input name="character" value={name} onChange={e=>setName(e.target.value)} required maxLength={120}/>:<select name="character" value={name} onChange={e=>setName(e.target.value)} required>{challenge.roles.map(r=><option key={r.id}>{r.name}</option>)}</select>}</label>

@@ -1,70 +1,34 @@
-import { NextRequest } from 'next/server'
+import {sendArtwork,singleArtistEmail} from '../../../lib/fan-art-mail'
+import {clientAddress} from '../../../lib/tester/client-address'
+import {HostedStore} from '../../../lib/tester/hosted-store'
+import {StoreError} from '../../../lib/tester/store'
 
-export async function POST(req: NextRequest) {
-  const RECIPIENT = process.env.ART_SUBMISSION_EMAIL
-  const data = await req.formData()
-
-  const name      = (data.get('name')      as string | null)?.trim() ?? ''
-  const email     = (data.get('email')     as string | null)?.trim() ?? ''
-  const title     = (data.get('title')     as string | null)?.trim() ?? ''
-  const character = (data.get('character') as string | null)?.trim() ?? ''
-  const message   = (data.get('message')   as string | null)?.trim() ?? ''
-  const file      = data.get('file') as File | null
-
-  if (!name || !email || !title || !file) {
-    return Response.json({ error: 'Missing required fields.' }, { status: 400 })
+export async function POST(req:Request) {
+  if (process.env.WILDERLEAGUE_PUBLIC==='1') {
+    const url=new URL(req.url)
+    if (req.headers.get('origin')!==url.protocol+'//'+(req.headers.get('host')||url.host))
+      return Response.json({error:'Reload this page and try again.'},{status:403})
+    try {await new HostedStore().limit('fan-contribution:'+clientAddress(req),12,3600000)}
+    catch (err) {return Response.json({error:'Please try again later.'},{status:err instanceof StoreError?err.status:503})}
   }
 
-  if (file.size > 4 * 1024 * 1024) {
-    return Response.json({ error: 'File too large. Max 4MB.' }, { status: 400 })
+  const data=await req.formData()
+  function field(key:string) {
+    const value=data.get(key)
+    return typeof value==='string'?value.trim():''
   }
-
-  if (!RECIPIENT) {
-    console.error('ART_SUBMISSION_EMAIL not set')
-    return Response.json({ error: 'Email service not configured.' }, { status: 500 })
-  }
-
-  const resendKey = process.env.RESEND_API_KEY
-  if (!resendKey) {
-    console.error('RESEND_API_KEY not set')
-    return Response.json({ error: 'Email service not configured.' }, { status: 500 })
-  }
-
-  const fileBuffer = await file.arrayBuffer()
-  const fileBase64 = Buffer.from(fileBuffer).toString('base64')
-
-  const html = `
-    <h2>New character art submission</h2>
-    <table style="border-collapse:collapse;font-family:sans-serif;font-size:14px;">
-      <tr><td style="padding:4px 12px 4px 0;color:#666;font-weight:600;">Artist</td><td>${name}</td></tr>
-      <tr><td style="padding:4px 12px 4px 0;color:#666;font-weight:600;">Email</td><td>${email}</td></tr>
-      <tr><td style="padding:4px 12px 4px 0;color:#666;font-weight:600;">Title</td><td>${title}</td></tr>
-      ${character ? `<tr><td style="padding:4px 12px 4px 0;color:#666;font-weight:600;">Character</td><td>${character}</td></tr>` : ''}
-      ${message ? `<tr><td style="padding:4px 12px 4px 0;color:#666;font-weight:600;vertical-align:top;">Notes</td><td style="white-space:pre-wrap;">${message}</td></tr>` : ''}
-    </table>
-  `
-
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${resendKey}` },
-    body: JSON.stringify({
-      from: 'Wilder League <onboarding@resend.dev>',
-      to: RECIPIENT,
-      reply_to: email,
-      subject: `Art submission: ${title}${character ? ` — ${character}` : ''} (from ${name})`,
-      html,
-      attachments: [{
-        filename: file.name,
-        content: fileBase64,
-      }],
-    }),
-  })
-
-  if (!res.ok) {
-    const err = await res.text()
-    console.error('Resend error:', err)
-    return Response.json({ error: 'Failed to send. Please try again.' }, { status: 500 })
-  }
-
-  return Response.json({ ok: true })
+  const name=field('name'),email=field('email'),title=field('title'),character=field('character'),message=field('message')
+  const file=data.get('file')
+  if (!name || !title || !file || typeof file==='string' || !file.size)
+    return Response.json({error:'Missing required fields.'},{status:400})
+  if (!singleArtistEmail(email)) return Response.json({error:'Enter one valid email address.'},{status:400})
+  if (file.size>4*1024*1024) return Response.json({error:'File too large. Max 4MB.'},{status:400})
+  const reviewText=['Artist: '+name,'Email: '+email,'Title: '+title,character&&'Character: '+character,message&&'Notes: '+message].filter(Boolean).join('\n\n')
+  try {
+    const result=await sendArtwork({
+      email,reviewSubject:'Art submission: '+title+(character?' — '+character:'')+' (from '+name+')',
+      reviewText,filename:file.name,bytes:Buffer.from(await file.arrayBuffer()),
+    })
+    return Response.json(result)
+  } catch {return Response.json({error:'The review inbox could not accept your submission. Please try again.'},{status:503})}
 }

@@ -1,3 +1,4 @@
+import {sendArtwork,singleArtistEmail} from '../fan-art-mail'
 import {clientAddress} from './client-address'
 import {createHash} from 'node:crypto'
 import {imageSize} from 'image-size'
@@ -47,7 +48,7 @@ export async function receiveContribution(req:Request,store:HostedStore|TesterSt
   let attachment:Buffer|undefined,filename=''
   const file=form.get('file')
   if (kind==='art') {
-    if (field('consent',3)!=='yes'||!/^\S+@\S+\.\S+$/.test(email))throw new StoreError('Provide an email address and confirm permission to display the art.')
+    if (field('consent',3)!=='yes'||!singleArtistEmail(email))throw new StoreError('Provide an email address and confirm permission to display the art.')
     if (!file || typeof file==='string' || !file.size || file.size>maxImage)throw new StoreError('Attach a PNG, JPEG or WebP up to 4 MB.')
     const bytes=Buffer.from(await file.arrayBuffer())
     let format:string|undefined
@@ -60,19 +61,23 @@ export async function receiveContribution(req:Request,store:HostedStore|TesterSt
     attachment=bytes; filename='fan-art.'+format
   } else if (file) throw new StoreError('Only artwork submissions accept a file.')
   const detail={kind,slug,title:title.title,character,message,credit,email,consent:kind==='art',filename}
+  const subject='WilderLeague · '+actions[kind]+' · '+title.title
+  const text=[actions[kind],title.title,'Character: '+character,message,credit&&'Artist credit: '+credit,email&&'Reply: '+email,kind==='art'&&'Artist granted permission to display with credit.'].filter(Boolean).join('\n\n')
+  if (attachment && !(store instanceof TesterStore)) {
+    try {return await sendArtwork({email,reviewSubject:subject,reviewText:text,filename,bytes:attachment},deliver)}
+    catch {throw new StoreError('The review inbox could not accept your submission. Please try again.',503)}
+  }
   const id=createHash('sha256').update(JSON.stringify(detail)).update(attachment??'').digest('hex')
   if (store instanceof TesterStore) {
     store.db.exec('CREATE TABLE IF NOT EXISTS fan_contributions (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, details TEXT NOT NULL, artwork BLOB)')
     store.db.prepare('INSERT OR IGNORE INTO fan_contributions VALUES(?,?,?,?)').run(id,new Date().toISOString(),JSON.stringify(detail),attachment??null)
   } else {
-    const to=kind==='art'?process.env.ART_SUBMISSION_EMAIL:process.env.CORRECTION_EMAIL
+    const to=process.env.CORRECTION_EMAIL
     if (!to||!process.env.RESEND_API_KEY)throw new StoreError('The review inbox is unavailable. Please try again later.',503)
     const sent=await deliver('https://api.resend.com/emails',{method:'POST',headers:{
       'Authorization':'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'wl-fan-'+id,
     },body:JSON.stringify({from:process.env.WILDERLEAGUE_MAIL_FROM||'Wilder League <onboarding@resend.dev>',to,
-      subject:'WilderLeague · '+actions[kind]+' · '+title.title,
-      text:[actions[kind],title.title,'Character: '+character,message,credit&&'Artist credit: '+credit,email&&'Reply: '+email,kind==='art'&&'Artist granted permission to display with credit.'].filter(Boolean).join('\n\n'),
-      ...(email?{reply_to:email}:{}),...(attachment?{attachments:[{filename,content:attachment.toString('base64')}]}:{})}),
+      subject,text,...(email?{reply_to:email}:{})}),
       signal:AbortSignal.timeout(12000)})
     if (!sent.ok)throw new StoreError('The review inbox could not accept your submission. Please try again.',503)
   }

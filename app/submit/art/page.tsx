@@ -9,6 +9,7 @@ export default function SubmitArtPage() {
   const [file, setFile] = useState<File | null>(null)
   const [status, setStatus] = useState<'idle' | 'sending' | 'done' | 'error'>('idle')
   const [errorMsg, setErrorMsg] = useState('')
+  const [receiptFailed, setReceiptFailed] = useState(false)
 
   function update(field: string, value: string) {
     setForm(f => ({ ...f, [field]: value }))
@@ -43,12 +44,14 @@ export default function SubmitArtPage() {
     data.append('message', form.message)
     data.append('file', file)
 
-    const res = await fetch('/api/submit-art', { method: 'POST', body: data })
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/submit-art', { method: 'POST', body: data })
+      const result = await res.json()
+      if (!res.ok) throw new Error(result.error || 'Something went wrong. Try again.')
+      setReceiptFailed(result.receiptSent === false)
       setStatus('done')
-    } else {
-      const d = await res.json().catch(() => ({}))
-      setErrorMsg(d.error || 'Something went wrong. Try again.')
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'Could not send your submission. Please try again.')
       setStatus('error')
     }
   }
@@ -85,6 +88,7 @@ export default function SubmitArtPage() {
             <p style={{ color: '#a1a1aa', margin: '0 0 20px', lineHeight: 1.6 }}>
               We review all submissions and will be in touch if we'd like to feature your work.
             </p>
+            {receiptFailed && <p role="status">Your artwork arrived, but we couldn’t email your confirmation.</p>}
             <Link href="/" style={{ fontSize: '14px', color: '#818cf8', textDecoration: 'none' }}>← Back to the library</Link>
           </div>
         ) : (
