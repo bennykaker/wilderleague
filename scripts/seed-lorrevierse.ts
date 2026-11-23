@@ -169,6 +169,12 @@ const ALL_ACTORS = [...new Map(
   SHOWS.flatMap(s => s.cast).map(a => [a.name, a])
 ).values()]
 
+const lorreNames = new Set(SHOWS
+  .filter(show => !['ghosts-us', 'extended-family'].includes(show.slug))
+  .flatMap(show => show.cast.map(actor => actor.name)))
+// These guest credits qualify independently of the shows that introduced them to the directory.
+for (const name of ['Rebecca Wisocky', 'Asher Grodman', 'Danielle Pinnock']) lorreNames.add(name)
+
 const actorFirstShow: Record<string, string> = {}
 for (const show of SHOWS) {
   for (const a of show.cast) {
@@ -207,7 +213,7 @@ async function main() {
   const existingMap = new Map(existing?.map(a => [a.name, a.universe_tags ?? '']) ?? [])
 
   const toAdd = ALL_ACTORS.filter(a => !existingMap.has(a.name))
-  const toTag = ALL_ACTORS.filter(a => existingMap.has(a.name))
+  const toTag = ALL_ACTORS.filter(a => existingMap.has(a.name) && lorreNames.has(a.name))
   console.log(`${existingMap.size} in DB, ${toAdd.length} to add\n`)
 
   // Tag existing
@@ -234,7 +240,7 @@ async function main() {
       biography: details.biography ?? '',
       birth_year: details.birthday ? parseInt(details.birthday.split('-')[0]) : 1980,
       casting_profile,
-      universe_tags: 'LorreVerse',
+      universe_tags: lorreNames.has(actor.name) ? 'LorreVerse' : '',
       cost: 2,
     })
     console.log(error ? `ERROR: ${error.message}` : 'done')

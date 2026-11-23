@@ -1,3 +1,4 @@
+import {starterCreatorIds} from './casting-pool'
 import actorRows from '../../data/book-casting/starter-actors.json'
 import {coreRosters,lorreMadMen} from './challenges'
 import lorreStarters from '../../data/book-casting/starter-lorre-actors.json'
@@ -13,4 +14,5 @@ for (const challenge of coreRosters) {
     (challenge.pool==='snl' && snlMembers.has(actor.name.toLowerCase()))).map(actor=>actor.id)
 }
 pools[lorreMadMen.id] = lorreStarters.map(actor=>actor.id)
+pools['sorkin-pulp-fiction'] = starterCreatorIds(actors,'SorkVerse')
 export const starterCatalogue:Catalogue = {actors,challenges:coreRosters,pools}

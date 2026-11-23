@@ -1,4 +1,5 @@
 import {clientAddress} from './client-address'
+import {challengeActorIds} from './casting-pool'
 import {programmeRoster,houseId} from './board-programme'
 import {hasLeaderboard} from './leaderboard'
 import {literaryChallenge} from './books'
@@ -51,6 +52,10 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
     if(store instanceof HostedStore&&id.startsWith('weekly:')&&casts.length<50&&!casts.some(c=>c.ownerId===houseId)){
       await store.seedWeekly(roster)
       casts=await read()
+    }
+    if(roster.pool!=='all' && casts.length){
+      const allowed=new Set(challengeActorIds(await directory(),roster))
+      casts=casts.filter(c=>c.snapshot.actors.every(actor=>allowed.has(actor.id)))
     }
     return json({casts})
    }

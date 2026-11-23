@@ -1,3 +1,4 @@
+import {creditedDirectory} from './casting-pool'
 import lifeStatus from './life-status.json'
 import {eligibleForReboot,type LifeRecord} from './reboot'
 import {extractDescriptionTags} from './description-search'
@@ -66,7 +67,7 @@ async function loadCastingDirectory(cached:boolean):Promise<Catalogue>{
  for(const c of [...coreRosters,...featuredSpecs]){
   pools[c.id]=c.pool==='snl'?snl:c.pool==='british'?british:c.pool==='all'?all:tags[c.pool]||[]
  }
- return {actors,challenges:coreRosters,pools}
+ return creditedDirectory({actors,challenges:coreRosters,pools})
 }
 
 async function loadChallengeRosters(cached:boolean) {
@@ -82,7 +83,7 @@ async function loadChallengeRosters(cached:boolean) {
 export const getCastingDirectory=cache(async()=>{
   if(process.env.WL_CLOUDFLARE!=='1')return loadCastingDirectory(true)
   const {cloudflareDirectory}=await import('./worker-directory')
-  return cloudflareDirectory(()=>loadCastingDirectory(false))
+  return creditedDirectory(await cloudflareDirectory(()=>loadCastingDirectory(false)))
 })
 export const getChallengeRosters=cache(()=>loadChallengeRosters(true))
 async function loadCatalogue(cached:boolean):Promise<Catalogue>{

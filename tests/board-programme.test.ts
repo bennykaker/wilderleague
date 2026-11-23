@@ -45,3 +45,44 @@ test('stunt board API validates entry eligibility from the source actor pool',as
     assert.equal((await handle(new Request('http://test/api/preview/board?challenge=stunt%3Acheers&category=best'))).status,200)
   }finally{store.close()}
 })
+
+test('featured House casts require a credit in the specified universe, including when loading a saved cast',async()=>{
+  const {creditedDirectory,challengeActorIds,qualifyingCredit}=await import('../lib/tester/casting-pool')
+  const {validateCast}=await import('../lib/tester/model')
+  const actor=(id:string,name:string,knownFor:string)=>({id,name,knownFor,image:'',biography:'',nationality:''})
+  const cruise=actor('tmdb:500','Tom Cruise','Top Gun'),guest=actor('tmdb:60632','Rebecca Wisocky','Ghosts (US)')
+  const outsider=actor('outsider','Uncredited actor','Ghosts (US)'),newcomer=actor('new-credit','New cast member','Movie; Young Sheldon')
+  const actors=[cruise,guest,outsider,newcomer],everyId=actors.map(a=>a.id)
+  const sorkin=programmeRoster('stunt:30-rock')!,lorre=programmeRoster('stunt:the-west-wing')!
+  const cat:Catalogue={challenges:[],actors,pools:{
+    [sorkin.poolSourceId!]:[cruise.id,outsider.id],[lorre.poolSourceId!]:[guest.id,outsider.id,newcomer.id],
+    [sorkin.id]:everyId,[lorre.id]:everyId,
+  }}
+  assert.equal(qualifyingCredit(sorkin.pool,cruise),'A Few Good Men')
+  assert.equal(qualifyingCredit(lorre.pool,guest),'United States of Al')
+  assert.deepEqual(challengeActorIds(cat,lorre),[guest.id,newcomer.id])
+  assert.deepEqual(creditedDirectory(cat).pools[lorre.poolSourceId!],[guest.id,newcomer.id])
+  assert.deepEqual(challengeActorIds({...cat,pools:{[lorre.id]:everyId}},lorre),[])
+  const board={...sorkin,roles:sorkin.roles.slice(0,1)}
+  const current=withChallenge(cat,board),input={challengeId:board.id,picks:[cruise.id],pitch:'',publish:false}
+  assert.deepEqual(current.pools[board.id],[cruise.id])
+  assert.deepEqual(validateCast(input,current),input)
+  assert.throws(()=>validateCast({...input,picks:[outsider.id]},current),/outside this challenge/)
+  assert.deepEqual(challengeActorIds(cat,{...board,pool:'all'}),everyId)
+})
+
+test('a previously submitted out-of-universe lineup is omitted from its House leaderboard',async()=>{
+  const board=programmeRoster('stunt:the-west-wing')!,store=new TesterStore(':memory:')
+  const member={id:'tmdb:60632',name:'Rebecca Wisocky',image:'',knownFor:'Ghosts (US)',biography:'',nationality:''}
+  const outsider={...member,id:'old-tag',name:'Actor without a Lorre credit'}
+  const catalogue:Catalogue={challenges:[],actors:[member,outsider],pools:{[board.poolSourceId!]:[member.id,outsider.id]}}
+  try {
+    const owner=await store.register('oldercaster','test-password')
+    const save=(actor:typeof member)=>store.save(owner,{challenge:board,actors:[actor],pitch:''},true)
+    const eligible=save(member),old=save(outsider)
+    const api=createTesterApi(store,async()=>catalogue)
+    const response=await api(new Request('http://test/api/preview/board?challenge=stunt%3Athe-west-wing&category=best'))
+    assert.deepEqual((await response.json()).casts.map((cast:{id:string})=>cast.id),[eligible.id])
+    assert.ok(store.cast(old.id,owner.id))
+  }finally{store.close()}
+})
