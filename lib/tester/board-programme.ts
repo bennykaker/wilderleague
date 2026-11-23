@@ -37,7 +37,7 @@ export function programmeRoster(id:string,now=new Date()):Challenge|undefined {
   const show=bySlug.get(slug)
   if(!show)return
   const pool=pools[show.pool]
-  return {id,title:show.title,libraryType:'tv',season:weekly?season:'Stunt casting · '+pool.name,
+  return {id,title:show.title,libraryType:'tv',season:weekly?season:'House Rules Casting · '+pool.name,
     rule:(weekly?'Reboot this ensemble with living actors of your choice.':pool.name+'.')+' Any gender for any role. Use each actor once.',
     pool:weekly?'all':pool.tag,poolSourceId:weekly?undefined:pool.source,source:'',
     roles:show.roles.map(([name,originalActor,description],i)=>({id:'r'+(i+1),name,originalActor,description}))}
