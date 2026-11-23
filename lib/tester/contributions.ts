@@ -12,7 +12,7 @@ const actions:Record<string,string> = {
   add:'Add a missing character', remove:'Remove a character', correct:'Correct a character', art:'Fan artwork',
 }
 
-async function boundedForm(req:Request) {
+export async function boundedForm(req:Request) {
   if (!req.headers.get('content-type')?.startsWith('multipart/form-data;') || !req.body)
     throw new StoreError('Use the submission form.',415)
   if (Number(req.headers.get('content-length'))>maxRequest) throw new StoreError('Maximum image size is 4 MB.',413)
@@ -27,6 +27,19 @@ async function boundedForm(req:Request) {
   }
   try {return await new Response(Buffer.concat(chunks),{headers:{'Content-Type':req.headers.get('content-type')!}}).formData()}
   catch {throw new StoreError('The upload could not be read. Choose your file again.')}
+}
+
+export async function readArtwork(file:FormDataEntryValue|null) {
+  if (!file || typeof file==='string' || !file.size || file.size>maxImage)throw new StoreError('Attach a PNG, JPEG or WebP up to 4 MB.')
+  const bytes=Buffer.from(await file.arrayBuffer())
+  let format:string|undefined
+  try {
+    const meta=imageSize(bytes)
+    format=meta.type==='jpg'?'jpeg':meta.type
+    if (!meta.width || !meta.height || meta.width*meta.height>48_000_000)throw new Error()
+  } catch {throw new StoreError('Choose a readable image of up to 48 megapixels.')}
+  if (!['png','jpeg','webp'].includes(format||''))throw new StoreError('Choose a PNG, JPEG or WebP image.')
+  return {bytes,filename:'fan-art.'+format}
 }
 
 export async function receiveContribution(req:Request,store:HostedStore|TesterStore,resolve:(slug:string)=>Promise<Challenge>,deliver=fetch) {
@@ -49,16 +62,8 @@ export async function receiveContribution(req:Request,store:HostedStore|TesterSt
   const file=form.get('file')
   if (kind==='art') {
     if (field('consent',3)!=='yes'||!singleArtistEmail(email))throw new StoreError('Provide an email address and confirm permission to display the art.')
-    if (!file || typeof file==='string' || !file.size || file.size>maxImage)throw new StoreError('Attach a PNG, JPEG or WebP up to 4 MB.')
-    const bytes=Buffer.from(await file.arrayBuffer())
-    let format:string|undefined
-    try {
-      const meta=imageSize(bytes)
-      format=meta.type==='jpg'?'jpeg':meta.type
-      if (!meta.width || !meta.height || meta.width*meta.height>48_000_000)throw new Error()
-    } catch {throw new StoreError('Choose a readable image of up to 48 megapixels.')}
-    if (!['png','jpeg','webp'].includes(format||''))throw new StoreError('Choose a PNG, JPEG or WebP image.')
-    attachment=bytes; filename='fan-art.'+format
+    const artwork=await readArtwork(file)
+    attachment=artwork.bytes; filename=artwork.filename
   } else if (file) throw new StoreError('Only artwork submissions accept a file.')
   const detail={kind,slug,title:title.title,character,message,credit,email,consent:kind==='art',filename}
   const subject='WilderLeague · '+actions[kind]+' · '+title.title

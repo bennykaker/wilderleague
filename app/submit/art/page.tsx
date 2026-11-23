@@ -42,6 +42,7 @@ export default function SubmitArtPage() {
     data.append('title', form.title)
     data.append('character', form.character)
     data.append('message', form.message)
+    data.append('consent', 'yes')
     data.append('file', file)
 
     try {
@@ -131,7 +132,7 @@ export default function SubmitArtPage() {
                 }}
                 onClick={() => document.getElementById('fileInput')?.click()}
               >
-                <input id="fileInput" type="file" accept="image/*" style={{ display: 'none' }} onChange={e => setFile(e.target.files?.[0] ?? null)} />
+                <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={e => setFile(e.target.files?.[0] ?? null)} />
                 {file ? (
                   <div>
                     <div style={{ fontSize: '14px', fontWeight: 600, color: '#f1f5f9' }}>{file.name}</div>
