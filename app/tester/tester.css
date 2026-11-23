@@ -126,6 +126,25 @@ body:has(>.tester){margin:0;background:#09090b}
   .tester .role-label strong { font-size:14px; }
 }
 
+.tester .casting-role-card {
+  --clear-pick-width:36px;
+  display:grid; grid-template-columns:minmax(0,1fr); position:relative; min-width:0;
+}
+.tester .casting .casting-role-card.has-pick>.role { padding-inline-end:var(--clear-pick-width); }
+.tester .clear-role-pick {
+  position:absolute; inset-inline-end:1px; top:50%; transform:translateY(-50%);
+  display:grid; place-items:center; width:var(--clear-pick-width); height:44px;
+  padding:0; border:0; background:transparent; color:var(--foreground);
+}
+.tester .clear-role-pick span {
+  display:grid; place-items:center; width:23px; height:23px; border-radius:50%;
+  border:1px solid var(--control-border); background:var(--panel); font:18px/1 system-ui,sans-serif;
+}
+.tester .clear-role-pick:hover { background:transparent; }
+.tester .clear-role-pick:is(:hover,:focus-visible) span { background:var(--active); border-color:var(--accent); }
+.tester .role.drop-ready + .clear-role-pick { pointer-events:none; }
+@media (any-pointer:coarse) { .tester .casting-role-card { --clear-pick-width:44px; } }
+
 .tester .role .active-role-label {
   display:block; color:var(--accent-hover); font-size:10px; font-weight:700;
   text-transform:uppercase; letter-spacing:.09em;
@@ -227,7 +246,9 @@ body:has(>.tester){margin:0;background:#09090b}
   .tester .casting .casting-roster aside {
     display:flex; max-height:34dvh; overflow:auto; padding:2px 2px 6px;
   }
-  .tester .casting .casting-roster .role { flex:0 0 176px; min-width:0; align-items:center; padding:7px; }
+  .tester .casting .casting-roster .casting-role-card { flex:0 0 176px; }
+  .tester .casting .casting-roster .casting-role-card.has-pick { flex-basis:236px; }
+  .tester .casting .casting-roster .role { min-width:0; align-items:center; padding:7px; }
   .tester .casting-roster .original-photo,.tester .casting-roster .role-pick-photo { width:40px; height:50px; flex-basis:40px; }
   .tester .casting {
     display:flex; flex-direction:column; align-items:stretch; gap:8px;

@@ -179,13 +179,16 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
    if(location.protocol!=='file:')history.replaceState(null,'',location.pathname+'?title='+encodeURIComponent(slug))
   })
  }
+ function updatePick(target:number,actorId:string) {
+  setPicks(previous=>previous.map((pick,i)=>i===target?actorId:pick))
+  setReady(true)
+  setSaved(null)
+ }
  function castActor(actorId:string,target:number) {
   if (!challenge.roles[target] || picks.includes(actorId)) return
   if (target!==role) selectCastingRole(target)
   setActorTip(false)
-  setPicks(previous=>previous.map((pick,i)=>i===target?actorId:pick))
-  setReady(true)
-  setSaved(null)
+  updatePick(target,actorId)
  }
  function selectCastingRole(index:number) {
   setActorTip(true)
@@ -221,10 +224,23 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
    target="character-search" label="Find a character" type="search" value={roleSearch} placeholder="Character name"
    helpOpen={searchHelp==='character-search'} showHelp={explicit=>showSearchHelp('character-search',explicit)}
    closeHelp={closeSearchHelp} onChange={setRoleSearch}/>}
- <aside aria-label="Roles">{visibleRoles.map(({r,i})=><CastingRoleCard index={i}
-   data-casting-tip={i===(picks[role]?picks.findIndex(p=>!p):role)?'role':undefined}
-   className={'role '+(i===role?'selected':'')} key={r.id} aria-pressed={i===role}
-   onClick={()=>selectCastingRole(i)}>{!challenge.literary&&<OriginalPhoto key={originalImage(r)} name={r.originalActor} src={originalImage(r)}/>}<span className="role-label">{i===role&&<span className="active-role-label">Selected</span>}<span>{i+1}. {r.name}</span>{r.originalActor&&<small>Original: {r.originalActor}</small>}<strong>{actors.get(picks[i])?.name||(picks[i]?'Saved actor pick':'Choose an actor')}</strong></span>{actors.get(picks[i])&&<ActorPortrait name={actors.get(picks[i])!.name} src={actors.get(picks[i])!.image} className="role-pick-photo" compact/>}</CastingRoleCard>)}{!visibleRoles.length&&<p>No matching characters.</p>}</aside></div>
+ <aside aria-label="Roles">{visibleRoles.map(({r,i})=>{
+   const pickId=picks[i],actor=actors.get(pickId)
+   const clearPick=pickId ? {
+     label:actor?'Remove '+actor.name+' from '+r.name:'Clear actor from '+r.name,
+     onClear:()=>updatePick(i,'')
+   } : undefined
+   return <CastingRoleCard key={r.id} index={i} clearPick={clearPick}
+     data-casting-tip={i===(picks[role]?picks.findIndex(p=>!p):role)?'role':undefined}
+     className={'role '+(i===role?'selected':'')} aria-pressed={i===role} onClick={()=>selectCastingRole(i)}>
+     {!challenge.literary&&<OriginalPhoto key={originalImage(r)} name={r.originalActor} src={originalImage(r)}/>}
+     <span className="role-label">{i===role&&<span className="active-role-label">Selected</span>}
+       <span>{i+1}. {r.name}</span>{r.originalActor&&<small>Original: {r.originalActor}</small>}
+       <strong>{actor?.name||(pickId?'Saved actor pick':'Choose an actor')}</strong>
+     </span>
+     {actor&&<ActorPortrait name={actor.name} src={actor.image} className="role-pick-photo" compact/>}
+   </CastingRoleCard>
+ })}{!visibleRoles.length&&<p>No matching characters.</p>}</aside></div>
  <div className="casting-role-info">
  <button type="button" className="role-details-toggle" aria-controls="selected-role-details" aria-expanded={roleDetailsOpen} onClick={()=>setRoleDetailsOpen(open=>!open)}>Role details</button>
  <section id="selected-role-details" aria-label="Role details" className={'selected-role-details'+(roleDetailsOpen?' expanded':'')}>
@@ -235,7 +251,7 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
  </div>}{pickedActor&&<div>
    <ActorPortrait name={pickedActor.name} src={pickedActor.image} className="role-headshot" eager/>
    <span><small>Your pick</small><strong>{pickedActor.name}</strong><button type="button" className="analysis-trigger" aria-label={'Your pick analysis for '+pickedActor.name} aria-haspopup="dialog" onClick={()=>setInspectedActor(pickedActor)}>Actor analysis</button></span>
- </div>}</div></div>{challenge.literary&&picks[role]&&<button className="plain" onClick={()=>{setPicks(existing=>existing.map((id,i)=>i===role?'':id));setSaved(null);setReady(true)}}>Clear this pick</button>}</div><p>{challenge.roles[role].description}</p>
+ </div>}</div></div>{challenge.literary&&picks[role]&&<button className="plain" onClick={()=>updatePick(role,'')}>Clear this pick</button>}</div><p>{challenge.roles[role].description}</p>
  </section>
  </div>
  </div>
