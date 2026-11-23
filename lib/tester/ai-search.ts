@@ -12,7 +12,7 @@ export const generate:SearchProvider=async query=>{const c=new Anthropic({maxRet
 const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')
 export async function aiSearch(store:TesterStore|HostedStore,cat:Catalogue,challengeId:unknown,query:unknown,userId:string|undefined,provider:SearchProvider=generate){
  if(store instanceof HostedStore)return hostedSearch(store,cat,challengeId,query,userId,provider)
- if(process.env.WILDERLEAGUE_PREVIEW!=='1')throw new StoreError('AI search is preview-only.',403)
+ if(process.env.WILDERLEAGUE_PREVIEW!=='1')throw new StoreError('Actor Type search is preview-only.',403)
  if(typeof query!=='string'||!query.trim()||query.length>200)throw new StoreError('Enter a description of up to 200 characters.')
  if(typeof challengeId!=='string'||!cat.challenges.some(c=>c.id===challengeId))throw new StoreError('Unknown challenge.')
  const q=query.trim().replace(/\s+/g,' '),key=actorSearchKey(q)
@@ -22,19 +22,19 @@ export async function aiSearch(store:TesterStore|HostedStore,cat:Catalogue,chall
  let idea:Idea
  if(existing){if(existing.status!=='ready')throw new StoreError(existing.status==='pending'?'This search is already running. Try again shortly; it will reuse the result.':'This search could not complete. It will not be charged again automatically.',409);idea=JSON.parse(String(existing.result))}
  else{
-  if(!userId||!store.db.prepare('SELECT id FROM users WHERE id=?').get(userId))throw new StoreError(`Sign in to ask AI for new suggestions. Anyone can use a saved search.`,401)
-  if(provider===generate&&!process.env.ANTHROPIC_API_KEY)throw new StoreError('AI search is not configured.',503)
+  if(!userId||!store.db.prepare('SELECT id FROM users WHERE id=?').get(userId))throw new StoreError(`Sign in for new actor suggestions. Anyone can use a saved search.`,401)
+  if(provider===generate&&!process.env.ANTHROPIC_API_KEY)throw new StoreError('Actor Type search is unavailable.',503)
   store.db.exec('BEGIN IMMEDIATE')
   try{
    if(store.db.prepare('SELECT key FROM ai_search WHERE key=?').get(key))throw new StoreError('This search is already running. Try again shortly.',409)
    // At most 50 new, bounded requests per UTC day (well below $1 at current rates).
    const day=new Date().toISOString().slice(0,10)
-   if(Number(store.db.prepare('SELECT COUNT(*) AS n FROM ai_search_accounts WHERE user_id=? AND day=?').get(userId,day)!.n)>=5)throw new StoreError('You’ve used your 5 new AI searches today. Your allowance resets at midnight UTC. Saved searches and name search still work.',429)
-   if(Number(store.db.prepare('SELECT COUNT(*) AS n FROM ai_search WHERE day=?').get(day)!.n)>=50)throw new StoreError('The daily AI search limit has been reached. Saved searches and ordinary search still work.',429)
+   if(Number(store.db.prepare('SELECT COUNT(*) AS n FROM ai_search_accounts WHERE user_id=? AND day=?').get(userId,day)!.n)>=5)throw new StoreError('You’ve used your 5 new Actor Type searches today. Your allowance resets at midnight UTC. Saved searches and name search still work.',429)
+   if(Number(store.db.prepare('SELECT COUNT(*) AS n FROM ai_search WHERE day=?').get(day)!.n)>=50)throw new StoreError('The daily Actor Type search limit has been reached. Saved searches and ordinary search still work.',429)
    store.db.prepare('INSERT INTO ai_search(key,status,day) VALUES(?,?,?)').run(key,'pending',day)
    store.db.prepare('INSERT INTO ai_search_accounts(search_key,user_id,day) VALUES(?,?,?)').run(key,userId,day);store.db.exec('COMMIT')
   }catch(e){store.db.exec('ROLLBACK');throw e}
-  try{const r=await provider(q);idea=r.idea;if(typeof idea.interpretation!=='string'||idea.interpretation.length>700||!Array.isArray(idea.suggestions)||idea.suggestions.length>24||idea.suggestions.some(s=>typeof s.name!=='string'||typeof s.reason!=='string'||s.name.length>150||s.reason.length>300))throw new Error('Invalid search response');store.db.prepare('UPDATE ai_search SET status=?,result=?,cost=? WHERE key=?').run('ready',JSON.stringify(idea),r.cost,key)}catch{store.db.prepare('UPDATE ai_search SET status=? WHERE key=?').run('failed',key);throw new StoreError('AI search could not complete. Try a different description or use name search.',503)}
+  try{const r=await provider(q);idea=r.idea;if(typeof idea.interpretation!=='string'||idea.interpretation.length>700||!Array.isArray(idea.suggestions)||idea.suggestions.length>24||idea.suggestions.some(s=>typeof s.name!=='string'||typeof s.reason!=='string'||s.name.length>150||s.reason.length>300))throw new Error('Invalid search response');store.db.prepare('UPDATE ai_search SET status=?,result=?,cost=? WHERE key=?').run('ready',JSON.stringify(idea),r.cost,key)}catch{store.db.prepare('UPDATE ai_search SET status=? WHERE key=?').run('failed',key);throw new StoreError('Actor Type search could not complete. Try a different description or use name search.',503)}
  }
  const pool=new Set(cat.pools[challengeId]),seen=new Set<string>()
  const matches=idea.suggestions.flatMap(s=>{const a=cat.actors.find(a=>normalize(a.name)===normalize(s.name)&&pool.has(a.id));if(!a||seen.has(a.id))return [];seen.add(a.id);return [{id:a.id,reason:s.reason}]})

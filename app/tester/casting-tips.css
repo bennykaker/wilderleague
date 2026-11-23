@@ -110,6 +110,23 @@
 }
 .tester .search-help-button:is(:hover,:focus-visible,[aria-expanded=true]) { color:#2b183d; background:#eddaff; }
 .tester .casting-tip[data-search-help] .tip-balloon { pointer-events:auto; }
+.tester .actor-type-help {
+  position:fixed; inset:0; margin:auto; box-sizing:border-box; width:min(390px,calc(100vw - 28px));
+  height:fit-content; max-height:calc(100dvh - 28px); overflow:auto;
+  padding:15px 38px 16px 18px; border:2px solid #301d43; border-radius:16px;
+  background:#eddaff; color:#2b183d; box-shadow:3px 4px 0 #9265b5; font:15px/1.4 system-ui,sans-serif;
+}
+.tester .actor-type-help>strong { font:700 20px/1.2 Georgia,serif; }
+.tester .actor-type-help p { margin:8px 0 0; }
+@supports (position-area:bottom) {
+  @media (min-width:680px) {
+    .tester .type-help-trigger { anchor-name:--actor-type-help; }
+    .tester .actor-type-help {
+      position-anchor:--actor-type-help; position-area:bottom span-right; position-try-fallbacks:flip-block,flip-inline;
+      inset:auto; margin:8px 0; justify-self:start; align-self:start;
+    }
+  }
+}
 
 .tester .weekly-casting-explainer {
   box-sizing:border-box;

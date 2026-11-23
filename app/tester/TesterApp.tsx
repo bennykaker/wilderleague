@@ -203,9 +203,8 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
  {view==='cast'&&<>
  {searchHelp==='character-search'&&<CastingTip target="character-search" heading="Who are you casting?"
    message="Type part of a character’s name to narrow the role list. Choose the character, then find an actor to play them." onDismiss={closeSearchHelp}/>}
- {searchHelp==='actor-search'&&<CastingTip target="actor-search" heading={description?'Have a type in mind?':'Know the actor’s name?'}
-   message={description?'Try “warm and funny” for instant matches. For “a Chris Traeger type,” choose “Ask AI for suggestions”.'+(user?'':' Sign in to run a new AI search.'):
-     'Type a first or last name to narrow the actor pool. Drag a matching actor into the selected role.'} onDismiss={closeSearchHelp}/>}
+ {searchHelp==='actor-search'&&!description&&<CastingTip target="actor-search" heading="Know the actor’s name?"
+   message="Type a first or last name to narrow the actor pool. Drag a matching actor into the selected role." onDismiss={closeSearchHelp}/>}
  <div className="casting-navigation">
    <button className="plain" onClick={()=>guided?setView('home'):home()}>{guided?'← Introduction':'← Casting room'}</button>
    <TipsToggle/>
@@ -249,18 +248,23 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
  </section>}
  <form onSubmit={event=>{event.preventDefault();if (description && search.trim() && !aiBusy) void searchAI()}}>
  <CastingSearchField
+   helpContent={description&&<>
+     <p>Try “Ron Swanson type” or “a younger, warmer Sherlock.” Choose <strong>Find matches</strong> to see suggestions for this actor pool.</p>
+     <p>Anyone can use saved searches. Fresh searches share a site limit of 50 per day, resetting at midnight UTC. Members get up to 5 per account.</p>
+     <p>Ordinary search matches existing catalogue descriptions. Style describes screen performances, not someone’s personality. Suggestions stay within this challenge’s actor pool.</p>
+   </>}
    target="actor-search" label="Find an actor" value={search} maxLength={200}
    placeholder={description?'e.g. Irish actor, Latino actor, angry and intense':'First or last name'}
    helpOpen={searchHelp==='actor-search'} showHelp={explicit=>showSearchHelp('actor-search',explicit)}
    closeHelp={closeSearchHelp} onChange={query=>{setSearch(query);setLimit(24)}}>
    <div className="actions search-modes" role="group" aria-label="Actor search mode">
      <button type="button" aria-pressed={!description} onClick={()=>chooseSearchMode('name')}>Name Search</button>
-     <button type="button" aria-pressed={description} onClick={()=>chooseSearchMode('description')}>Actor Type (AI)</button>
+     <button type="button" aria-pressed={description} onClick={()=>chooseSearchMode('description')}>Actor Type</button>
    </div>
  </CastingSearchField>
- {description&&<><div className="description-examples">{['Irish actor','Latino actor','Angry actor','Warm and funny'].map(q=><button type="button" key={q} onClick={()=>{setSearch(q);setLimit(24)}}>{q}</button>)}</div><div className="actions"><button type="submit" disabled={aiBusy||!search.trim()}>{aiBusy?'Searching for actors…':'Ask AI for suggestions'}</button></div></>}
+ {description&&<><div className="description-examples">{['Irish actor','Latino actor','Angry actor','Warm and funny'].map(q=><button type="button" key={q} onClick={()=>{setSearch(q);setLimit(24)}}>{q}</button>)}</div><div className="actions"><button type="submit" disabled={aiBusy||!search.trim()}>{aiBusy?'Searching for actors…':'Find matches'}</button></div></>}
  </form>
- {description&&<>{aiError?.key===challengeId+':'+search&&<p role="status">{aiError.message} {!user&&aiError.offerLogin&&<button className="text-link" onClick={()=>{setResumeSearch(challengeId+':'+search);setRegister(false);setNotice('');setAuth(true)}}>Sign in and search</button>}</p>}<p className="muted">Try “Ron Swanson type” or “a younger, warmer Sherlock.” AI interprets your reference. Press the button to send your phrase to Anthropic and see which suggestions match this actor pool. Anyone can use saved searches. Fresh searches share a site limit of 50 per day, resetting at midnight UTC. Members get up to 5 per account.</p>{activeAI&&<p role="status"><strong>AI suggestions</strong> — {activeAI.interpretation}{!activeAI.matches.length&&' No suggestions matched this challenge’s eligible catalogue. Try a broader reference.'}</p>}<p className="muted">Ordinary search matches existing catalogue descriptions. Style describes screen performances, not someone’s personality. Suggestions stay within this challenge’s actor pool.</p>{!activeAI&&suggestions.unrecognized.length>0&&<p role="status">I can’t match “{suggestions.unrecognized.join(' ')}” yet. Try a nationality, background or style like warm, funny, intense or understated.</p>}</>}
+ {description&&<>{aiError?.key===challengeId+':'+search&&<p role="status">{aiError.message} {!user&&aiError.offerLogin&&<button className="text-link" onClick={()=>{setResumeSearch(challengeId+':'+search);setRegister(false);setNotice('');setAuth(true)}}>Sign in and search</button>}</p>}{activeAI&&<p role="status"><strong>Suggested actors</strong> — {activeAI.interpretation}{!activeAI.matches.length&&' No suggestions matched this challenge’s eligible catalogue. Try a broader reference.'}</p>}{!activeAI&&suggestions.unrecognized.length>0&&<p role="status">I can’t match “{suggestions.unrecognized.join(' ')}” yet. Try a nationality, background or style like warm, funny, intense or understated.</p>}</>}
  </section>
  {guided&&complete&&<div className="completed-cast"><span>All roles cast.</span><button className="primary" onClick={showResult}>See sample score →</button></div>}
  {partialCatalogue&&<p className="muted" role="status">

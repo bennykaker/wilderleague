@@ -18,11 +18,11 @@ const lessons = [
     cues:[[0,'Choose Name Search.'],[1.65,'Type Gosling. The cards below narrow as you type.'],[4.55,'There’s Ryan. His card is ready to drag.']],
   },
   {
-    clip:'ai', label:'Ask AI', title:'Have a type in mind?',
-    text:'Choose Actor Type (AI). Try a performance note like “a weary detective with a dry wit,” or a reference like “a Chris Traeger type.”',
-    tip:'Click “Ask AI for suggestions”. Read the reason on each actor’s card, then drag your favourite into the role.',
-    detail:'Typing alone searches the catalogue. Sign in for a new AI search. Anyone can reuse a saved search. This clip uses a sample answer.',
-    cues:[[0,'Switch to Actor Type (AI).'],[2,'Type “a weary detective with a dry wit.”'],[5.55,'Click “Ask AI for suggestions”.'],[7.65,'Read the reasons on the suggested cards. You make the pick.']],
+    clip:'ai', label:'Actor Type', title:'Have a type in mind?',
+    text:'Choose Actor Type. Try a performance note like “a weary detective with a dry wit,” or a reference like “a Chris Traeger type.”',
+    tip:'Click “Find matches”. Read the reason on each actor’s card, then drag your favourite into the role.',
+    detail:'Typing alone searches the catalogue. Sign in for a new Actor Type search. Anyone can reuse a saved search. This clip uses a sample answer.',
+    cues:[[0,'Switch to Actor Type.'],[2,'Type “a weary detective with a dry wit.”'],[5.55,'Click “Find matches”.'],[7.65,'Read the reasons on the suggested cards. You make the pick.']],
   },
   {
     clip:'share', label:'Save & share', title:'Make the case for your cast.',
@@ -49,7 +49,7 @@ function LessonPlayer({lesson}:{lesson:Lesson}) {
   },[])
   const cue=lesson.cues.filter(([start])=>time>=start).at(-1) ?? lesson.cues[0]
   const base='/tutorial/'+lesson.clip
-  const revision=lesson.clip==='drag'?'?v=role-card':lesson.clip==='ai'?'?v=ai-search':''
+  const revision=lesson.clip==='drag'?'?v=role-card':lesson.clip==='ai'?'?v=actor-type':''
   return <figure className="tutorial-player">
     <div className="tutorial-film-title"><span>Guards! Guards!</span><span>Sam Vimes</span></div>
     <video ref={video} controls muted playsInline preload="metadata" poster={base+'.jpg'+revision} src={base+'.mp4'+revision}

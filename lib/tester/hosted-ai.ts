@@ -28,10 +28,10 @@ export async function hostedSearch(store:HostedStore,cat:Catalogue,challengeId:u
  if(typeof challengeId!=='string'||!cat.challenges.some(c=>c.id===challengeId))throw new StoreError('Unknown challenge.')
  const q=query.trim().replace(/\s+/g,' '),key='search:'+actorSearchKey(q);let row=await store.rpc('ai-read',{key});const cached=!!row
  if(!row){
-  if(!userId)throw new StoreError(`Sign in to ask AI for new suggestions. Saved searches still work.`,401)
-  if(!process.env.ANTHROPIC_API_KEY)throw new StoreError('AI search is not configured.',503)
+  if(!userId)throw new StoreError(`Sign in for new actor suggestions. Saved searches still work.`,401)
+  if(!process.env.ANTHROPIC_API_KEY)throw new StoreError('Actor Type search is unavailable.',503)
   const claim=await store.rpc('ai-reserve',{key,kind:'search',user:userId,reserved:tokenCost(actorSearchModel,12000,actorSearchModel.maxOutputTokens),model:actorSearchModel.id});row=claim.row
-  if(claim.claimed){let cost:number|null=null;try{const r=await generate(q);cost=r.cost;const idea=r.idea;if(typeof idea.interpretation!=='string'||idea.interpretation.length>700||!Array.isArray(idea.suggestions)||idea.suggestions.length>24||idea.suggestions.some(s=>typeof s.name!=='string'||typeof s.reason!=='string'||s.name.length>150||s.reason.length>300))throw Error('Invalid output');await store.rpc('ai-finish',{key,status:'ready',result:idea,cost});row={status:'ready',result:idea}}catch{await store.rpc('ai-finish',{key,status:'failed',result:null,cost});throw new StoreError('AI search could not complete. It will not be charged again automatically.',503)}}
+  if(claim.claimed){let cost:number|null=null;try{const r=await generate(q);cost=r.cost;const idea=r.idea;if(typeof idea.interpretation!=='string'||idea.interpretation.length>700||!Array.isArray(idea.suggestions)||idea.suggestions.length>24||idea.suggestions.some(s=>typeof s.name!=='string'||typeof s.reason!=='string'||s.name.length>150||s.reason.length>300))throw Error('Invalid output');await store.rpc('ai-finish',{key,status:'ready',result:idea,cost});row={status:'ready',result:idea}}catch{await store.rpc('ai-finish',{key,status:'failed',result:null,cost});throw new StoreError('Actor Type search could not complete. It will not be charged again automatically.',503)}}
  }
  if(row.status!=='ready')throw new StoreError(row.status==='pending'?'This search is already running. Try again shortly.':'This search could not complete. It will not be charged again automatically.',409)
  const idea=row.result as {interpretation:string;suggestions:{name:string;reason:string}[]},pool=new Set(cat.pools[challengeId]),seen=new Set<string>()
