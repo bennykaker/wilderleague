@@ -42,3 +42,22 @@ export function programmeRoster(id:string,now=new Date()):Challenge|undefined {
     pool:weekly?'all':pool.tag,poolSourceId:weekly?undefined:pool.source,source:'',
     roles:show.roles.map(([name,originalActor,description],i)=>({id:'r'+(i+1),name,originalActor,description}))}
 }
+
+const featuredBooks=[
+  {slug:'book-terry-pratchett-guards-guards',title:'Guards! Guards!',author:'Terry Pratchett',art:'guards'},
+  {slug:'book-jane-austen-pride-and-prejudice',title:'Pride and Prejudice',author:'Jane Austen',art:'austen'},
+] as const
+
+export function featuredBook(now=new Date()){
+  return featuredBooks[weekIndex(now)%featuredBooks.length]
+}
+
+export function featuredBoards(now=new Date()){
+  const index=weekIndex(now),week=weeklyReboot(now),book=featuredBook(now)
+  const twist=bySlug.get(['the-west-wing','30-rock'][index%2])!
+  return [
+    {id:week.id,label:'Weekly Reboot',title:week.title,brief:'Recast the original ensemble with living actors of your choice.'},
+    {id:'stunt:'+twist.slug,label:'House Rules Casting',title:twist.title,brief:'Recast the show with one rule: '+pools[twist.pool].name+'.'},
+    {id:'free:'+book.slug,label:'Book of the Week',title:book.title,brief:'Pick actors to play the characters in '+book.author+'’s novel.'},
+  ]
+}

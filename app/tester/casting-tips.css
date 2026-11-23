@@ -110,3 +110,22 @@
 }
 .tester .search-help-button:is(:hover,:focus-visible,[aria-expanded=true]) { color:#2b183d; background:#eddaff; }
 .tester .casting-tip[data-search-help] .tip-balloon { pointer-events:auto; }
+
+.tester .weekly-casting-explainer {
+  box-sizing:border-box;
+  width:min(100%, 78ch);
+  margin:32px 0 28px;
+  padding:clamp(18px, 2.5vw, 30px);
+}
+.tester .weekly-casting-explainer p {
+  margin:0;
+  color:#362b39;
+  font-size:clamp(1rem, 1.35vw, 1.2rem);
+  line-height:1.5;
+}
+.tester .weekly-casting-explainer p + p { margin-top:.85em; }
+.weekly-casting-explainer::before, .weekly-casting-explainer::after {
+  left:12%; top:100%; width:32px; height:20px;
+  clip-path:polygon(0 0, 12% 100%, 100% 0);
+}
+.weekly-casting-explainer::after { margin:-1px 0 0; }
