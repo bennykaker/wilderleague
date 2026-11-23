@@ -212,8 +212,9 @@ body:has(>.tester){margin:0;background:#09090b}
 .tester .actor-search-panel { margin-bottom:14px; }
 .tester .actor-search-panel .casting-search-field { margin:0; }
 .tester.casting-screen .actor-search-panel .actor-discovery { padding:0; margin:0 0 10px; background:none; }
-.tester .actor-search-panel .actor-discovery .actions { gap:6px; }
-.tester .actor-search-panel .actor-discovery button { flex:0 1 auto; }
+.tester .actor-search-panel .search-modes { flex-wrap:wrap; gap:6px; margin:6px 0 8px; }
+.tester .actor-search-panel .search-modes button { flex:0 1 auto; min-height:36px; padding:6px 12px; font-size:14px; }
+.tester .actor-search-panel .search-modes [aria-pressed="true"] { background:var(--active); border-color:var(--accent); }
 .tester .actor-search-panel>p { margin:8px 0; font-size:14px; }
 .tester .actor-search-panel .description-examples { margin-block:8px; }
 .tester .pool-toolbar { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:4px 12px; }

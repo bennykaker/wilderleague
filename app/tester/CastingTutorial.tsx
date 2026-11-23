@@ -11,18 +11,18 @@ const lessons = [
     cues:[[0,'Point to Ryan Gosling’s card.'],[2.1,'Click and hold. Drag the card onto Sam Vimes.'],[5.8,'Release the mouse button to cast Gosling as Vimes.']],
   },
   {
-    clip:'name', label:'Search by name', title:'Know who you want?',
-    text:'Open Search by name and type a first or last name. Watch the actor pool change with each letter.',
+    clip:'name', label:'Name Search', title:'Know who you want?',
+    text:'Open Name Search and type a first or last name. Watch the actor pool change with each letter.',
     tip:'Try “Gosling.” As soon as Ryan appears, you can drag his card into the role.',
     detail:'The search box is directly above the actor pool.',
-    cues:[[0,'Choose Search by name.'],[1.65,'Type Gosling. The cards below narrow as you type.'],[4.55,'There’s Ryan. His card is ready to drag.']],
+    cues:[[0,'Choose Name Search.'],[1.65,'Type Gosling. The cards below narrow as you type.'],[4.55,'There’s Ryan. His card is ready to drag.']],
   },
   {
     clip:'ai', label:'Ask AI', title:'Have a type in mind?',
-    text:'Choose Describe an actor. Try a performance note like “a weary detective with a dry wit,” or a reference like “a Chris Traeger type.”',
+    text:'Choose Actor Type (AI). Try a performance note like “a weary detective with a dry wit,” or a reference like “a Chris Traeger type.”',
     tip:'Click “Ask AI for suggestions”. Read the reason on each actor’s card, then drag your favourite into the role.',
     detail:'Typing alone searches the catalogue. Sign in for a new AI search. Anyone can reuse a saved search. This clip uses a sample answer.',
-    cues:[[0,'Switch to Describe an actor.'],[2,'Type “a weary detective with a dry wit.”'],[5.55,'Click “Ask AI for suggestions”.'],[7.65,'Read the reasons on the suggested cards. You make the pick.']],
+    cues:[[0,'Switch to Actor Type (AI).'],[2,'Type “a weary detective with a dry wit.”'],[5.55,'Click “Ask AI for suggestions”.'],[7.65,'Read the reasons on the suggested cards. You make the pick.']],
   },
   {
     clip:'share', label:'Save & share', title:'Make the case for your cast.',
