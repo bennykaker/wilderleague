@@ -203,7 +203,7 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
    <button className="plain" onClick={()=>guided?setView('home'):home()}>{guided?'← Introduction':'← Casting room'}</button>
    <TipsToggle/>
    {stuntBoard&&<button onClick={()=>openBoard(stuntBoard.id)}>House Rules Casting leaderboard</button>}
-   {challenge.id==='free:'+thisWeek.slug&&<button onClick={()=>openBoard(thisWeek.id)}>This week’s reboot leaderboard</button>}
+   {challenge.id==='free:'+thisWeek.slug&&<button onClick={()=>openBoard(thisWeek.id)}>This Week's Reboot leaderboard</button>}
    {hasLeaderboard(challenge)&&<button onClick={()=>openBoard(challengeId)}>{challengeId.startsWith('free:')?'Book leaderboards':challengeId.startsWith('weekly:')?'Weekly reboot leaderboards':'House Rules Casting leaderboards'}</button>}
    <button className="role-tools-toggle" aria-controls="role-search-panel" aria-expanded={roleToolsOpen} onClick={()=>setRoleToolsOpen(open=>!open)}>Role &amp; actor search</button>
  </div>
