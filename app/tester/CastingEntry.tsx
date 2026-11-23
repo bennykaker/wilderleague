@@ -141,7 +141,7 @@ function CastingExperience({publicMode,embeddedCatalogue}:EntryProps) {
               <p>The idea is that you pick an old movie and recast it with actors you think could do a better job.</p>
               <p>Or maybe do a recast with constraints, like recasting <em>Parks &amp; Rec</em> with Canadian actors (Will Sasso as Ron Swanson? Tatiana Maslany as Leslie Knope?). Or recast <em>The West Wing</em> with actors from the Chuck Lorre Cinematic Universe.</p>
               <p>For the book nerds, you can cast that novel with actors. Ryan Gosling as Sam Vimes from <em>Guards! Guards!</em>? Is Theo James as Rhysand just too obvious?</p>
-              <p>Pick a cast. Ask AI to score it. Post it to your favourite feed.</p>
+              <p>So. You pick your cast. And post it to your favourite feed.</p>
             </div>
           </div>
           <div className="splash-paths" role="group" aria-label="Welcome options">
