@@ -14,7 +14,7 @@ const lessons = [
     clip:'name', label:'Search by name', title:'Know who you want?',
     text:'Open Search by name and type a first or last name. Watch the actor pool change with each letter.',
     tip:'Try “Gosling.” As soon as Ryan appears, you can drag his card into the role.',
-    detail:'If the search box is collapsed, click Role & actor search to open it.',
+    detail:'The search box is directly above the actor pool.',
     cues:[[0,'Choose Search by name.'],[1.65,'Type Gosling. The cards below narrow as you type.'],[4.55,'There’s Ryan. His card is ready to drag.']],
   },
   {

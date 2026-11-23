@@ -112,8 +112,14 @@ body:has(>.tester){margin:0;background:#09090b}
 .tester .actors .actor-drag:enabled { cursor:grab; }
 .tester .actors .actor-drag:enabled:active { cursor:grabbing; }
 @media (min-width:680px) {
-  .tester .casting-roster { position:sticky; top:12px; }
-  .tester .casting .casting-roster aside { max-height:72vh; overflow:auto; }
+  .tester .casting-role-column {
+    position:sticky; top:12px; display:flex; flex-direction:column; gap:14px;
+    max-height:calc(100dvh - 24px); overflow:auto;
+  }
+  .tester .casting .casting-roster aside {
+    display:grid; grid-template-columns:minmax(0,1fr); max-height:54dvh; overflow:auto;
+  }
+  .tester .casting-roster .role { min-width:0; }
   .tester .casting-roster .original-photo { width:60px; height:76px; flex-basis:60px; }
   .tester .casting-roster .role { align-items:center; padding:13px 15px; }
   .tester .role-label>span:not(.active-role-label) { font-size:16px; font-weight:650; }
@@ -184,47 +190,37 @@ body:has(>.tester){margin:0;background:#09090b}
 
 .tester.casting-screen main { max-width:1600px; padding-inline:clamp(16px,2.5vw,40px); }
 .tester .casting-navigation { display:flex; justify-content:space-between; align-items:center; }
-.tester .role-tools-toggle { display:none; }
+.tester .role-details-toggle { display:none; }
 .tester .casting {
   display:grid;
-  grid-template-columns:clamp(190px,20vw,310px) minmax(0,1fr) clamp(224px,22vw,320px);
-  grid-template-areas:"intro intro tools" "roster pool tools";
-  grid-template-rows:auto 1fr;
-  align-items:start; gap:12px clamp(12px,1.5vw,24px); margin-top:8px;
+  grid-template-columns:minmax(0,0.36fr) minmax(0,0.64fr);
+  grid-template-areas:"intro intro" "roles actors";
+  align-items:start; gap:16px clamp(18px,2.5vw,40px); margin-top:8px;
 }
 .tester .casting-intro { grid-area:intro; min-width:0; }
 .tester .casting-intro .section-title { margin-top:0; }
 .tester .casting-intro .roster-tools { margin:8px 0 0; padding:4px 0; }
-.tester .casting-roster { grid-area:roster; min-width:0; }
-.tester .actor-pool { grid-area:pool; min-width:0; }
-.tester .role-search-panel {
-  grid-area:tools; min-width:0; position:sticky; top:12px;
-  max-height:calc(100dvh - 24px); overflow:auto;
-  border:1px solid var(--line); border-radius:12px; padding:clamp(14px,1.4vw,22px); background:var(--panel);
+.tester .casting-role-column { grid-area:roles; min-width:0; }
+.tester .actor-pool { grid-area:actors; min-width:0; }
+.tester .selected-role-details,.tester .actor-search-panel {
+  border:1px solid var(--line); border-radius:12px; padding:clamp(12px,1.25vw,20px); background:var(--panel);
 }
-.tester .role-search-panel .original-role-heading { flex-wrap:wrap; }
-.tester .role-search-panel h2 { font-size:24px; line-height:1.15; }
-.tester .role-search-panel>p { margin:10px 0; font-size:14px; }
-.tester .role-search-panel>p:empty { display:none; }
-.tester .role-search-panel label { margin:12px 0 0; }
-.tester.casting-screen .role-search-panel .actor-discovery {
-  margin:16px 0 0; padding:12px 0 0; border-top:1px solid var(--line); border-radius:0; background:none;
-}
-.tester .role-search-panel .actor-discovery .actions { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
-.tester.casting-screen .role-search-panel .actor-discovery button { padding:6px; line-height:1.25; }
+.tester .selected-role-details .original-role-heading { flex-wrap:wrap; }
+.tester .selected-role-details h2 { font-size:22px; line-height:1.15; }
+.tester .selected-role-details>p { margin:10px 0 0; font-size:14px; }
+.tester .selected-role-details>p:empty { display:none; }
+.tester .actor-search-panel { margin-bottom:14px; }
+.tester .actor-search-panel .casting-search-field { margin:0; }
+.tester.casting-screen .actor-search-panel .actor-discovery { padding:0; margin:0 0 10px; background:none; }
+.tester .actor-search-panel .actor-discovery .actions { gap:6px; }
+.tester .actor-search-panel .actor-discovery button { flex:0 1 auto; }
+.tester .actor-search-panel>p { margin:8px 0; font-size:14px; }
+.tester .actor-search-panel .description-examples { margin-block:8px; }
 .tester .pool-toolbar { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:4px 12px; }
 .tester .pool-toolbar p,.tester .pool-toolbar button { margin:0; padding:0; font-size:13px; }
 .tester .actor-pool .cast-instructions { margin:6px 0 8px; }
 
 
-@media (min-width:680px) and (max-width:979px) {
-  .tester .casting .role-search-panel { position:static; max-height:40dvh; }
-  .tester .casting {
-    grid-template-columns:clamp(158px,24vw,230px) minmax(0,1fr);
-    grid-template-areas:"intro tools" "roster pool";
-    grid-template-rows:auto 1fr;
-  }
-}
 @media (max-width:679px) {
   .tester .casting .casting-roster { position:sticky; top:0; z-index:4; background:var(--bg,#171419); }
   .tester .casting .casting-roster aside {
@@ -235,10 +231,11 @@ body:has(>.tester){margin:0;background:#09090b}
   .tester .casting {
     display:flex; flex-direction:column; align-items:stretch; gap:8px;
   }
-  .tester .casting-intro { order:0; }
-  .tester .role-search-panel { order:1; }
-  .tester .casting-roster { order:2; }
-  .tester .actor-pool { order:3; }
+  .tester .casting-role-column { display:contents; }
+  .tester .role-details-toggle { display:inline-block; padding:5px 10px; font-size:13px; }
+  .tester .selected-role-details:not(.expanded) { display:none; }
+  .tester .selected-role-details.expanded { margin-top:6px; }
+  .tester .actor-search-panel { margin-bottom:10px; }
   .tester.casting-screen header { padding:8px 16px; }
   .tester.casting-screen nav { width:100%; flex-wrap:nowrap; overflow-x:auto; padding-block:3px; }
   .tester.casting-screen nav button { flex:none; white-space:nowrap; padding-inline:6px; }
@@ -246,9 +243,6 @@ body:has(>.tester){margin:0;background:#09090b}
 
   .tester .casting-intro .roster-tools,.tester .casting-intro .draft-bar { font-size:13px; }
   .tester .casting-intro .roster-tools details { margin-block:2px; padding-block:2px; }
-  .tester .role-tools-toggle { display:inline-block; padding:6px 10px; font-size:13px; }
-  .tester .role-search-panel { position:static; max-height:none; }
-  .tester .role-search-panel:not(.expanded) { display:none; }
   .tester .casting-intro .section-title { margin-bottom:6px; }
 }
 
