@@ -1,5 +1,4 @@
 'use client'
-import {AI_NAME} from '../../lib/big-pudding'
 import {useLayoutEffect,useRef} from 'react'
 import type {TesterActor} from '../../lib/tester/model'
 import type {ActorAnalysis} from '../../lib/tester/actor-analysis'
@@ -38,7 +37,7 @@ export default function ActorAnalysisDialog({actor,onDismiss}:{actor:TesterActor
       </div>
       <div className="analysis-body">
         {analysis ? <>
-          <h3>From {AI_NAME}’s archive</h3>
+          <h3>Archived AI casting notes</h3>
           <small className="analysis-source">Casting notes originally credited to Marlowe</small>
           {analysis.casting_profile && <p className="assessment">{analysis.casting_profile}</p>}
           <dl>{sections.map(([key,label])=>analysis[key] && <div key={key}><dt>{label}</dt><dd>{analysis[key]}</dd></div>)}</dl>

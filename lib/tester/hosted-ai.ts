@@ -3,7 +3,6 @@ import {StoreError} from './store'
 import {feedbackKey,feedbackInput,feedbackReservation,provider,type Feedback} from './feedback'
 import type {SearchProvider} from './ai-search'
 import type {CastSnapshot,Catalogue} from './model'
-import {AI_NAME} from '../big-pudding'
 import {actorSearchKey,actorSearchModel,castReviewModel,tokenCost} from './ai-models'
 const allowed=()=>{if(process.env.WILDERLEAGUE_PUBLIC!=='1')throw new StoreError('Public AI is disabled.',403)}
 const state=(r:any)=>r?{status:r.status,createdAt:r.created_at,model:r.model,feedback:r.result}:{status:'none'}
@@ -29,7 +28,7 @@ export async function hostedSearch(store:HostedStore,cat:Catalogue,challengeId:u
  if(typeof challengeId!=='string'||!cat.challenges.some(c=>c.id===challengeId))throw new StoreError('Unknown challenge.')
  const q=query.trim().replace(/\s+/g,' '),key='search:'+actorSearchKey(q);let row=await store.rpc('ai-read',{key});const cached=!!row
  if(!row){
-  if(!userId)throw new StoreError(`Sign in to ask ${AI_NAME} for new suggestions. Saved searches still work.`,401)
+  if(!userId)throw new StoreError(`Sign in to ask AI for new suggestions. Saved searches still work.`,401)
   if(!process.env.ANTHROPIC_API_KEY)throw new StoreError('AI search is not configured.',503)
   const claim=await store.rpc('ai-reserve',{key,kind:'search',user:userId,reserved:tokenCost(actorSearchModel,12000,actorSearchModel.maxOutputTokens),model:actorSearchModel.id});row=claim.row
   if(claim.claimed){let cost:number|null=null;try{const r=await generate(q);cost=r.cost;const idea=r.idea;if(typeof idea.interpretation!=='string'||idea.interpretation.length>700||!Array.isArray(idea.suggestions)||idea.suggestions.length>24||idea.suggestions.some(s=>typeof s.name!=='string'||typeof s.reason!=='string'||s.name.length>150||s.reason.length>300))throw Error('Invalid output');await store.rpc('ai-finish',{key,status:'ready',result:idea,cost});row={status:'ready',result:idea}}catch{await store.rpc('ai-finish',{key,status:'failed',result:null,cost});throw new StoreError('AI search could not complete. It will not be charged again automatically.',503)}}

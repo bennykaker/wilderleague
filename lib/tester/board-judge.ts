@@ -3,9 +3,8 @@ import {HostedStore} from './hosted-store'
 import {StoreError,type TesterStore} from './store'
 import type {CastRecord} from './model'
 
-import {AI_NAME} from '../big-pudding'
 import {boardJudgeModel,tokenCost} from './ai-models'
-const system = `You are ${AI_NAME}, Wilder League’s casting AI. Judge a fan casting challenge. Return integer scores from 0 to 100.
+const system = `You are Wilder League’s casting AI. Judge a fan casting challenge. Return integer scores from 0 to 100.
 Best Cast measures how the actors suit the roles, work as an ensemble and serve the brief.
 Hear Me Out measures how surprising the choices are and how convincingly they could work.
 50 is plausible, 75 is strong, and 90 is exceptional for the category.

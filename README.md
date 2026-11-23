@@ -31,7 +31,7 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Deploy Wilder League
 
-Cloudflare Workers serves `wilderleague.com` and `www.wilderleague.com` through the `wilderleague-game` Worker. Supabase holds accounts, casts, votes, and Big Pudding usage limits.
+Cloudflare Workers serves `wilderleague.com` and `www.wilderleague.com` through the `wilderleague-game` Worker. Supabase holds accounts, casts, votes, and AI usage limits.
 
 With Node 24 installed, run the following from the project root. The Cloudflare build uses the project's public `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Set those in the build environment or in the checkout's `.env.local`. The deployed Worker receives its private keys from Cloudflare secrets.
 
