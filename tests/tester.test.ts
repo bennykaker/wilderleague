@@ -58,7 +58,7 @@ test('HTTP API rejects cross-origin writes and preserves account boundaries',asy
  }finally{s.close()}
 })
 test('exports include complete ensemble and render as PNG without actor photos',async()=>{
- for(const c of challenges){const snap=makeSnapshot({...input,challengeId:c.id,picks:actors.slice(0,c.roles.length).map(a=>a.id)},catalogue),pack=analysisPack(snap);for(const r of c.roles)assert.ok(pack.includes(r.name));assert.ok(pack.includes('does not include a RAG index'));const meta=await sharp(await castImage(snap)).metadata();assert.equal(meta.format,'png');assert.equal(meta.width,1080);assert.equal(meta.height,272+Math.ceil(c.roles.length/3)*430)}
+ for(const c of challenges){const snap=makeSnapshot({...input,challengeId:c.id,picks:actors.slice(0,c.roles.length).map(a=>a.id)},catalogue),pack=analysisPack(snap);for(const r of c.roles)assert.ok(pack.includes(r.name));assert.ok(pack.includes('not full scripts or a verified filmography'));const meta=await sharp(await castImage(snap)).metadata();assert.equal(meta.format,'png');assert.equal(meta.width,1080);assert.equal(meta.height,272+Math.ceil(c.roles.length/3)*430)}
 })
 
 test('signed-in ballot requests can switch or clear one vote and reject invalid directions',async()=>{

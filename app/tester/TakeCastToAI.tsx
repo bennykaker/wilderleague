@@ -37,7 +37,7 @@ export default function TakeCastToAI({snapshot,disabled=false}:{snapshot:CastSna
 
   return <div className="cast-to-ai">
     <div className="welcome-balloon cast-ai-bubble" id={descriptionId}>
-      <p>We’ll copy your cast and instructions to your clipboard. Pop them into your favourite AI for a real take.</p>
+      <p>We’ll copy your cast and a brief for your favourite AI. Paste it in for a casting-room discussion with a casting agent, a producer, a director and a studio head.</p>
     </div>
     <div className="actions">
       <button type="button" disabled={!text||disabled||status==='copying'} aria-describedby={descriptionId} onClick={copyCast}>
