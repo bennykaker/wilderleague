@@ -1,0 +1,15 @@
+.tester .cast-to-ai { max-width:660px; margin:30px 0; }
+.tester .cast-ai-bubble { padding:20px 24px; margin-bottom:30px; border-radius:24px 30px 26px 22px; }
+.tester .cast-ai-bubble p { margin:0; color:#362b39; font-size:1.05rem; line-height:1.5; }
+.tester .cast-ai-bubble::before,.tester .cast-ai-bubble::after {
+  left:40px; top:100%; width:32px; height:23px;
+  clip-path:polygon(0 0,12% 100%,100% 0);
+}
+.tester .cast-ai-bubble::after { margin:-1px 0 0; }
+.tester .cast-ai-status { margin:12px 0 0; }
+.tester .cast-ai-status:empty { display:none; }
+.tester .cast-to-ai textarea { font:14px/1.5 ui-monospace,monospace; }
+@media(max-width:550px) {
+  .tester .cast-ai-bubble { padding:18px 20px; }
+  .tester .cast-to-ai .actions { align-items:stretch; }
+}
