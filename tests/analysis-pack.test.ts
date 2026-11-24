@@ -15,7 +15,7 @@ const snapshot:CastSnapshot={
 test('portable brief preserves the cast and rationale while requesting four prose perspectives without return metadata',()=>{
  const pack=analysisPack(snapshot,'https://example.org/cast')
  for(const value of [snapshot.challenge.title,snapshot.challenge.rule,snapshot.challenge.source,snapshot.pitch,'https://example.org/cast',...snapshot.challenge.roles.flatMap(r=>[r.name,r.originalActor,r.description]),...snapshot.actors.flatMap(a=>[a.name,a.knownFor])])assert.ok(pack.includes(value))
- for(const speaker of ['Casting agent:','Producer:','Director:','Studio head:'])assert.ok(pack.includes(speaker))
+ for(const speaker of ['Casting director:','Producer:','Director:','Studio head:'])assert.ok(pack.includes(speaker))
  assert.match(pack,/natural prose/)
  assert.match(pack,/Do not output JSON/)
  assert.doesNotMatch(pack,/wilderleague-return-v1|BRING YOUR RESPONSE BACK|RETURN TEMPLATE|castId|roleId|originalActorId/)

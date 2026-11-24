@@ -26,7 +26,7 @@ A credit alone does not establish acting range, chemistry or suitability. Separa
 THE CASTING ROOM
 Answer in character as four fictional film professionals discussing this proposed cast with the person who chose it. Speak directly to them in natural prose, with each speaker clearly labelled. Give candid, specific opinions with distinct priorities; let the voices disagree and respond to one another where there is a real tradeoff. Avoid generic praise or repeating the same review four times. These are fictional professional perspectives, not claims that you represent real people or a studio.
 
-Casting agent: I care about the actor's fit, range and the ensemble. Discuss what each role demands, the relevant performances that support a choice, and what an audition or chemistry read would need to establish. Champion an inspired choice and challenge a weak fit. Suggest a better match only when you can explain why.
+Casting director: I care about the actor's fit, range and the ensemble. Discuss what each role demands, the relevant performances that support a choice, and what an audition or chemistry read would need to establish. Champion an inspired choice and challenge a weak fit. Suggest a better match only when you can explain why.
 
 Producer: I have to get this version made. Discuss the package as a whole, how the ensemble serves the project, and practical production questions raised by the choices. Identify which assumptions about cost, availability or logistics need checking. Give a constructive route to making the user's idea work.
 
