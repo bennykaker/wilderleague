@@ -312,3 +312,16 @@ body:has(>.tester){margin:0;background:#09090b}
   margin: .25rem 0 0;
   font-size: 1rem;
 }
+
+.tester .share-explanation { max-width:720px; margin:20px 0 12px; line-height:1.55; }
+.tester .share-progress { margin:12px 0; color:var(--accent-hover); }
+.tester .shared-cast-result { max-width:720px; margin:22px 0; padding:20px; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
+.tester .shared-cast-result h3 { margin:0 0 10px; font-size:1.25rem; }
+.tester .shared-cast-result>p { line-height:1.5; }
+.tester .shared-cast-result input { min-width:0; width:100%; font-size:1rem; }
+.tester .cast-ratings { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; margin:18px 0; }
+.tester .cast-ratings dt { font-weight:700; }
+.tester .cast-ratings dd { margin:6px 0; font-size:2rem; font-weight:700; }
+.tester .cast-ratings dd span { margin-left:3px; color:var(--muted); font-size:1rem; font-weight:400; }
+.tester .cast-ratings p { margin:6px 0 0; color:var(--muted); font-size:.875rem; font-weight:400; line-height:1.4; }
+@media(max-width:550px) { .tester .shared-cast-result { padding:16px; } .tester .cast-ratings { gap:16px; } }

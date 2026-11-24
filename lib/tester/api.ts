@@ -3,9 +3,8 @@ import {challengeActorIds} from './casting-pool'
 import {programmeRoster,houseId} from './board-programme'
 import {hasLeaderboard} from './leaderboard'
 import {literaryChallenge} from './books'
-import {scoreBoardCast} from './board-judge'
+import {readCastScores,scoreBoardCast} from './board-judge'
 import type {CastRecord} from './model'
-import {selectedLiteraryRoles} from './library-client'
 import {HostedStore} from './hosted-store'
 import {aiSearch} from './ai-search'
 import {customChallenge,withChallenge,fetchLibraryChallenge,getLibraryIndex} from './library'
@@ -13,10 +12,10 @@ import type {Catalogue,Challenge} from './model'
 import {makeSnapshot,validateCast} from './model'
 import {StoreError,type TesterStore} from './store'
 import {analysisPack,castImage} from './exports'
-const COOKIE='wl_tester_session'
-function token(req:Request){return req.headers.get('cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith(COOKIE+'='))?.slice(COOKIE.length+1)}
+const COOKIE='wl_tester_session',GUEST_COOKIE='wl_guest_session'
+function token(req:Request,name=COOKIE){return req.headers.get('cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1)}
 function json(body:unknown,status=200,headers:Record<string,string>={}){return Response.json(body,{status,headers:{'Cache-Control':'no-store',...headers}})}
-export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Promise<Catalogue>,resolveTitle=fetchLibraryChallenge,directory=catalogue,rosters:()=>Promise<Challenge[]>=async()=>(await catalogue()).challenges){return async(req:Request)=>{
+export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Promise<Catalogue>,resolveTitle=fetchLibraryChallenge,directory=catalogue,rosters:()=>Promise<Challenge[]>=async()=>(await catalogue()).challenges,judgeCast=scoreBoardCast){return async(req:Request)=>{
  try{
   const url=new URL(req.url),action=url.pathname.split('/api/preview/')[1]||''
   // Retire old tabs before reading accounts, catalogues or reserving any AI usage.
@@ -24,7 +23,10 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
   if(req.method==='GET'&&action==='titles')return json({titles:await getLibraryIndex()})
   if(req.method==='GET'&&action==='challenge-rosters')return json({challenges:await rosters()})
   const user=await store.user(token(req))
-  const requireUser=()=>{if(!user)throw new StoreError('Sign in to save, submit or vote.',401);return user}
+  const requireUser=()=>{if(!user)throw new StoreError('Sign in to save privately or vote.',401);return user}
+  async function withScores(cast:CastRecord){
+   try{return {...cast,scores:await readCastScores(store,cast)}}catch{return {...cast,scores:null}}
+  }
   async function boardRoster(id:string) {
    if (!id || id==='custom') return
    const programme=programmeRoster(id)
@@ -42,7 +44,7 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
    if(action==='me')return json({user})
    if(action==='catalogue')return json(await catalogue())
    if(action==='mine')return json({casts:await store.mine(requireUser())})
-   if(action==='cast'){const cast=await store.cast(url.searchParams.get('id')||'',user?.id);if(!cast)throw new StoreError('Cast not found or not shared.',404);return json({cast})}
+   if(action==='cast'){const cast=await store.cast(url.searchParams.get('id')||'',user?.id);if(!cast)throw new StoreError('Cast not found or not shared.',404);return json({cast:await withScores(cast)})}
    if(action==='board'){
     const id=url.searchParams.get('challenge')||'',category=url.searchParams.get('category')
     const roster=await boardRoster(id)
@@ -69,7 +71,7 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
   if(!body||typeof body!=='object'||Array.isArray(body))throw new StoreError('Invalid request.')
   // This local preview is not behind a trusted proxy. Ignore caller-supplied IP headers.
   const visitor=store instanceof HostedStore?(clientAddress(req)):'local-preview'
-  const cookie=(value:string,age:number)=>`${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${url.protocol==='https:'?'; Secure':''}`
+  const cookie=(value:string,age:number,name=COOKIE)=>`${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${url.protocol==='https:'?'; Secure':''}`
   if(action==='register'||action==='login'){
    await store.limit('auth:'+visitor,30,15*60000)
    if(action==='register')await store.limit('register:'+visitor,15,3600000)
@@ -83,27 +85,43 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
    if(programme)return withChallenge(await directory(),programme)
    const freeCast=typeof candidate.challengeId==='string'&&candidate.challengeId.startsWith('free:')
    let cat=await (freeCast||candidate.challengeId==='custom'?directory:catalogue)()
-   try{if(candidate.challengeId==='custom')cat=withChallenge(cat,customChallenge(candidate.custom));else if(typeof candidate.challengeId==='string'&&candidate.challengeId.startsWith('free:'))cat=withChallenge(cat,selectedLiteraryRoles(await resolveTitle(candidate.challengeId.slice(5)),candidate.roleIds))}catch(e){throw new StoreError((e as Error).message)}
+   try{if(candidate.challengeId==='custom')cat=withChallenge(cat,customChallenge(candidate.custom));else if(typeof candidate.challengeId==='string'&&candidate.challengeId.startsWith('free:'))cat=withChallenge(cat,await resolveTitle(candidate.challengeId.slice(5)))}catch(e){throw new StoreError((e as Error).message)}
    return cat
   }
   if(action==='ai-search')return json(await aiSearch(store,await castCatalogue(),body.challengeId,body.query,user?.id))
-  async function saved(cast:CastRecord|null,submitted:boolean,cat:Catalogue){
-   if(!cast || !submitted || !hasLeaderboard(cat.challenges.find(c=>c.id===cast.challengeId))) return json({cast})
-   // A cast stays published and open to voters even when judging is unavailable.
-   try {return json({cast,judging:await scoreBoardCast(store,cast)})}
-   catch(error){return json({cast,judging:error instanceof StoreError && error.status===429?'budget':'unavailable'})}
+  async function saved(cast:CastRecord|null,submitted:boolean,headers:Record<string,string>={}){
+   if(!cast || !submitted)return json({cast},200,headers)
+   // Sharing succeeds even if the daily AI budget is used up or judging fails.
+   let judging:string
+   try {judging=await judgeCast(store,cast)}
+   catch(error){judging=error instanceof StoreError && error.status===429?'budget':'unavailable'}
+   return json({cast:await withScores(cast),judging},200,headers)
   }
   if(action==='save'){
-   const owner=requireUser();await store.limit('save:'+owner.id,30,3600000)
+   // Only public sharing can use a guest identity. It never grants account access.
+   if(!user && body.publish!==true)requireUser()
+   if(!user)await store.limit('guest-share:'+visitor,10,3600000)
    const cat=await castCatalogue();let input;try{input=validateCast(body,cat)}catch(e){throw new StoreError((e as Error).message)}
-   return saved(await store.save(owner,makeSnapshot(input,cat),input.publish),input.publish,cat)
+   let owner=user
+   const headers:Record<string,string>={}
+   if(!owner){
+    owner=await store.guest(token(req,GUEST_COOKIE))
+    if(!owner){
+     await store.limit('guest-create:'+visitor,10,86400000)
+     await store.limit('guest-create:site',500,86400000)
+     owner=await store.createGuest()
+     headers['Set-Cookie']=cookie(await store.session(owner),14*86400,GUEST_COOKIE)
+    }
+   }
+   await store.limit('save:'+owner.id,30,3600000)
+   return saved(await store.save(owner,makeSnapshot(input,cat),input.publish),input.publish,headers)
   }
   if(action==='publish'){
    const owner=requireUser();if(typeof body.id!=='string')throw new StoreError('Invalid cast.')
    const existing=await store.cast(body.id,owner.id);if(!existing||existing.ownerId!==owner.id)throw new StoreError('Cast not found.',404)
-   const c=existing.snapshot.challenge,candidate={challengeId:c.id,roleIds:c.literary?c.roles.map(r=>r.id):undefined,picks:existing.snapshot.actors.map(a=>a.id),pitch:existing.snapshot.pitch,publish:true,custom:{title:c.title,kind:c.season.split(' ')[1],roles:c.roles.map(r=>r.name)}}
+   const c=existing.snapshot.challenge,candidate={challengeId:c.id,roleIds:c.roles.map(r=>r.id),picks:existing.snapshot.actors.map(a=>a.id),pitch:existing.snapshot.pitch,publish:true,custom:{title:c.title,kind:c.season.split(' ')[1],roles:(existing.snapshot.rosterRoles||c.roles).map(r=>r.name)}}
    const cat=await castCatalogue(candidate);try{validateCast(candidate,cat)}catch{throw new StoreError('This saved cast has choices that are no longer eligible. Open it and choose replacements before sharing.')}
-   return saved(await store.publish(owner,body.id),true,cat)
+   return saved(await store.publish(owner,body.id),true)
   }
   if(action==='vote'){
    const voter=requireUser();await store.limit('vote:'+voter.id,120,60000)
@@ -111,6 +129,8 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
    if(typeof body.id!=='string'||!['best','hear'].includes(String(body.category))||(value!==-1 && value!==0 && value!==1))throw new StoreError('Invalid vote.')
    const entry=await store.cast(body.id,voter.id)
    if(!entry?.published)throw new StoreError('Cast not found.',404)
+   const guest=await store.guest(token(req,GUEST_COOKIE))
+   if(guest?.id===entry.ownerId)throw new StoreError('You cannot vote for your own cast.')
    const roster=entry.snapshot.challenge
    const legacyTitle=roster.id.startsWith('free:') && !roster.literary && !roster.libraryType
    if(!hasLeaderboard(legacyTitle?await boardRoster(roster.id):roster))
