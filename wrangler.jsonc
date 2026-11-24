@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "wilderleague-game",
+  "account_id": "4dc7232dee546fb55ff3c5763efb50b7",
   "main": "cloudflare-worker.mjs",
   "compatibility_date": "2026-11-19",
   "compatibility_flags": [
