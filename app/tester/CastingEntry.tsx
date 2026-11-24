@@ -136,7 +136,7 @@ function CastingExperience({publicMode,embeddedCatalogue}:EntryProps) {
           <div className="welcome-balloon">
             <h1 id="welcome-title"><span>Welcome to </span>Wilder League.</h1>
             <div className="welcome-jumps"><a className="welcome-jump" href="#example-casts">See our casts</a><a className="welcome-jump" href="#library-heading">Pick a title <span aria-hidden="true">↓</span></a></div>
-            <p className="welcome-lede">This is a game. It is for film and book nerds.</p>
+            <p className="welcome-lede">Hello, fellow film and book people. I made a game for us.</p>
             <div className="welcome-copy">
               <p>The idea is that you pick an old movie and recast it with actors you think could do a better job.</p>
               <p>Or maybe do a recast with constraints, like recasting <em>Parks &amp; Rec</em> with Canadian actors (Will Sasso as Ron Swanson? Tatiana Maslany as Leslie Knope?). Or recast <em>The West Wing</em> with actors from the Chuck Lorre Cinematic Universe.</p>
