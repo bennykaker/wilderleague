@@ -7,9 +7,7 @@ import {scoreBoardCast} from './board-judge'
 import type {CastRecord} from './model'
 import {selectedLiteraryRoles} from './library-client'
 import {HostedStore} from './hosted-store'
-import {hostedFeedback,readHostedFeedback} from './hosted-ai'
 import {aiSearch} from './ai-search'
-import {readFeedback,requestFeedback} from './feedback'
 import {customChallenge,withChallenge,fetchLibraryChallenge,getLibraryIndex} from './library'
 import type {Catalogue,Challenge} from './model'
 import {makeSnapshot,validateCast} from './model'
@@ -21,6 +19,8 @@ function json(body:unknown,status=200,headers:Record<string,string>={}){return R
 export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Promise<Catalogue>,resolveTitle=fetchLibraryChallenge,directory=catalogue,rosters:()=>Promise<Challenge[]>=async()=>(await catalogue()).challenges){return async(req:Request)=>{
  try{
   const url=new URL(req.url),action=url.pathname.split('/api/preview/')[1]||''
+  // Retire old tabs before reading accounts, catalogues or reserving any AI usage.
+  if(action==='feedback'||action==='feedback-status')return json({error:'Built-in written reviews have been retired. Use “Take this cast to your AI” for a discussion in your favourite model.'},410)
   if(req.method==='GET'&&action==='titles')return json({titles:await getLibraryIndex()})
   if(req.method==='GET'&&action==='challenge-rosters')return json({challenges:await rosters()})
   const user=await store.user(token(req))
@@ -87,12 +87,6 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
    return cat
   }
   if(action==='ai-search')return json(await aiSearch(store,await castCatalogue(),body.challengeId,body.query,user?.id))
-  if(action==='feedback-status'||action==='feedback'){
-   if(process.env.WILDERLEAGUE_PREVIEW!=='1'&&process.env.WILDERLEAGUE_PUBLIC!=='1')throw new StoreError('AI feedback is disabled.',403)
-   const cat=await castCatalogue();let input;try{input=validateCast({...body,publish:false},cat)}catch(e){throw new StoreError((e as Error).message)}
-   const snapshot=makeSnapshot(input,cat)
-   return json(action==='feedback-status'?(store instanceof HostedStore?await readHostedFeedback(store,snapshot):readFeedback(store,snapshot)):await (store instanceof HostedStore?hostedFeedback(store,snapshot,user?.id):requestFeedback(store,snapshot)))
-  }
   async function saved(cast:CastRecord|null,submitted:boolean,cat:Catalogue){
    if(!cast || !submitted || !hasLeaderboard(cat.challenges.find(c=>c.id===cast.challengeId))) return json({cast})
    // A cast stays published and open to voters even when judging is unavailable.
