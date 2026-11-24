@@ -208,7 +208,10 @@ body:has(>.tester){margin:0;background:#09090b}
 
 
 .tester.casting-screen main { max-width:1600px; padding-inline:clamp(16px,2.5vw,40px); }
-.tester .casting-navigation { display:flex; justify-content:space-between; align-items:center; }
+.tester .casting-navigation { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; }
+.tester .casting-navigation .submit-share-jump { flex:none; font-weight:700; white-space:nowrap; }
+.tester .cast-actions { scroll-margin-top:20px; }
+.tester .cast-actions:focus-visible { outline:3px solid var(--focus); outline-offset:8px; border-radius:8px; }
 .tester .role-details-toggle { display:none; }
 .tester .casting {
   display:grid;
