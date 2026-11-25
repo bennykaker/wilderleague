@@ -1,6 +1,7 @@
 // Run with tsx. Dry-run by default. --apply publishes real, voteable house entries.
 import {createHash,randomBytes} from 'node:crypto'
 import {createClient} from '@supabase/supabase-js'
+import {fitsEditorialRole, reviewedPicks} from '../lib/tester/editorial-casting'
 import {houseCastId} from '../lib/tester/house-cast-id'
 import {houseId,programmeRoster,tvStunts,weeklyReboot} from '../lib/tester/board-programme'
 import {literaryChallenge} from '../lib/tester/books'
@@ -86,14 +87,15 @@ async function main(){
       const chosen:TesterActor[]=[],used=new Set<string>()
       for(const [i,role] of board.roles.entries()){
         const tags=[...new Set([...style.tags,...beats.filter(([re])=>re.test(role.name+' '+role.description)).flatMap(([,t])=>t)])]
+        const reviewed=reviewedPicks(board.title,role.name)
         const named=curated?.actors[i],original=byName.get(role.originalActor)
         let pick=named?byName.get(named):undefined
         if(named&&!pick)throw Error('Unknown featured actor: '+named)
-        if(pick&&(!ids.includes(pick.id)||used.has(pick.id)||originals.has(pick.name.toLowerCase())))throw Error('Ineligible featured pick '+named+' for '+board.id)
+        if(pick&&(!fitsEditorialRole(reviewed,pick.name,pick.ethnicity)||!ids.includes(pick.id)||used.has(pick.id)||originals.has(pick.name.toLowerCase())))throw Error('Ineligible featured pick '+named+' for '+board.id)
         if(!pick){
           let best=-Infinity
           for(const actor of eligible){
-            if(used.has(actor.id))continue
+            if(used.has(actor.id)||!fitsEditorialRole(reviewed,actor.name,actor.ethnicity))continue
             const score=fit(actor,role,tags,original)+next()*5-(previous.get(actor.id)||0)*2.5
             if(score>best){pick=actor;best=score}
           }

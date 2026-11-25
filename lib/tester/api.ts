@@ -1,4 +1,5 @@
 import {clientAddress} from './client-address'
+import {fitsEditorialCast} from './editorial-casting'
 import {challengeActorIds} from './casting-pool'
 import {programmeRoster,houseId} from './board-programme'
 import {hasLeaderboard} from './leaderboard'
@@ -51,10 +52,14 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
     if(!['best','hear'].includes(category||'')||!roster||!hasLeaderboard(roster))throw new StoreError('Unknown leaderboard.')
     const read=()=>store.board(id,category as 'best'|'hear',user?.id)
     let casts=await read()
-    if(store instanceof HostedStore&&id.startsWith('weekly:')&&casts.length<50&&!casts.some(c=>c.ownerId===houseId)){
-      await store.seedWeekly(roster)
-      casts=await read()
+    if(store instanceof HostedStore&&casts.length<50){
+      if(await store.seedReviewedExamples(roster,casts))casts=await read()
+      else if(id.startsWith('weekly:')&&!casts.some(c=>c.ownerId===houseId)){
+        await store.seedWeekly(roster)
+        casts=await read()
+      }
     }
+    casts=casts.filter(c=>c.ownerId!==houseId||fitsEditorialCast(c.snapshot))
     if(roster.pool!=='all' && casts.length){
       const allowed=new Set(challengeActorIds(await directory(),roster))
       casts=casts.filter(c=>c.snapshot.actors.every(actor=>allowed.has(actor.id)))

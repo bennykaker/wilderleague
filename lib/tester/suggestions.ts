@@ -1,3 +1,4 @@
+import {fitsEditorialRole, reviewedPicks} from './editorial-casting'
 import {performanceStyles} from './description-search'
 import type {Challenge, TesterActor, TesterRole} from './model'
 
@@ -36,7 +37,8 @@ export function suggestForRole(
     ...[challenge.id, challenge.id.replace(/^(free|stunt):/, ''), title]
       .flatMap(key => shortlists?.[key]?.[roleName] ?? []),
   ]
-  const listed = new Set(sources.map(roleKey))
+  const reviewed = challenge.id === 'custom' ? undefined : reviewedPicks(challenge.title, role.name)
+  const listed = new Set([...sources, ...(reviewed ?? [])].map(roleKey))
   const roleStyles = new Set((role.description.toLowerCase().match(/[a-z]+(?:-[a-z]+)*/g) ?? [])
     .map(word => styleForTag.get(word)).filter(Boolean))
   const originalStyles = new Set(original?.descriptionTags?.map(tag => styleForTag.get(tag)).filter(Boolean))
@@ -45,6 +47,7 @@ export function suggestForRole(
   const matches = []
   for (const actor of mix) {
     if (unavailable.has(actor.id) || roleKey(actor.name) === originalName) continue
+    if (!fitsEditorialRole(reviewed, actor.name, actor.ethnicity)) continue
     const curated = listed.has(roleKey(actor.name))
     const styles = new Set(actor.descriptionTags?.map(tag => styleForTag.get(tag)).filter(Boolean))
     const direct = [...styles].filter(style => roleStyles.has(style))

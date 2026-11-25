@@ -10,7 +10,6 @@ import cranston from './portraits/bryan-cranston.webp'
 import paul from './portraits/aaron-paul.webp'
 import gunn from './portraits/anna-gunn.webp'
 
-export const featuredActors = ['Robert Downey Jr.', 'Adam Sandler', 'Eddie Murphy']
 const portraits:Record<string,StaticImageData|string> = {
   'Robert Downey Jr.':downey, 'Adam Sandler':sandler, 'Eddie Murphy':murphy,
   'Bryan Cranston':cranston, 'Aaron Paul':paul, 'Anna Gunn':gunn,

@@ -1,3 +1,4 @@
+import {fitsEditorialRole, reviewedPicks} from '../../lib/tester/editorial-casting'
 import { notFound } from 'next/navigation'
 import CastingBoard from '../components/CastingBoard'
 import { getEnrichedActors } from '../data/enrichedActors'
@@ -57,14 +58,14 @@ export default async function MoviePage({ params }: { params: Promise<{ movie: s
   // - Otherwise, affordable actors only (cost < 8), padded to ~6 from marlowe caches
   const suggestions: Record<string, string[]> = {}
   for (const role of roles) {
-    // Community picks take priority when enough data exists
-    if (communityTopByRole[role.role_name]) {
-      suggestions[role.role_name] = communityTopByRole[role.role_name]
+    const reviewed = reviewedPicks(title.title, role.role_name)
+    const originalRace = raceMap.get((role.original_actor ?? '').toLowerCase()) ?? ''
+    const blackRole = reviewed || originalRace.toLowerCase().includes('black')
+    const community = communityTopByRole[role.role_name] ?? []
+    if (community.length && !blackRole) {
+      suggestions[role.role_name] = community
       continue
     }
-
-    const originalRace = raceMap.get((role.original_actor ?? '').toLowerCase()) ?? ''
-    const blackRole = originalRace.toLowerCase().includes('black')
 
     const quick = (role.marlowe_quick as Record<string, { actors?: string[] }> | null) ?? {}
     const cacheActors = (role.marlowe_cache as { actors?: string[] } | null)?.actors ?? []
@@ -72,14 +73,14 @@ export default async function MoviePage({ params }: { params: Promise<{ movie: s
 
     if (blackRole) {
       // Only suggest Black actors — pull from all sources and filter
-      const candidates = [...csvNames, ...(quick['cheaper']?.actors ?? []), ...cacheActors]
+      const candidates = [...community, ...csvNames, ...(quick['cheaper']?.actors ?? []), ...cacheActors]
       const seen = new Set<string>()
       const picks: string[] = []
       for (const name of candidates) {
         const key = name.toLowerCase()
         if (seen.has(key)) continue
         seen.add(key)
-        if (raceMap.get(key)?.toLowerCase().includes('black')) picks.push(name)
+        if (fitsEditorialRole(reviewed ?? [], name, raceMap.get(key))) picks.push(name)
         if (picks.length >= 6) break
       }
       if (picks.length > 0) suggestions[role.role_name] = picks

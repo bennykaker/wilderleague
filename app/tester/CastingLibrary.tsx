@@ -1,14 +1,13 @@
 'use client'
 import {useMemo, useRef, useState} from 'react'
 import {CastingTip,TipsToggle} from './CastingTips'
-import ActorPortrait, {featuredActors} from './ActorPortrait'
 import type {LibraryTitle} from '../../lib/tester/model'
 
 const formats = {
-  movie: {label:'Cast a movie', plural:'movies', question:'Which movie?', hint:'Search by movie title', suggestions:['The Matrix','Back to the Future','Jurassic Park']},
-  book: {label:'Cast a book', plural:'books', question:'Which book?', hint:'Search by book title, author or series', suggestions:['Fourth Wing','Guards! Guards!','Pride and Prejudice']},
-  tv: {label:'TV shows', plural:'TV shows', question:'Which show?', hint:'Search by show title', suggestions:['Breaking Bad','The Wire','Succession']},
-  universe: {label:'Universes', plural:'universes', question:'Which universe?', hint:'Search by universe or author', suggestions:['Harry Potter','Discworld','Middle-earth']},
+  movie: {label:'Cast a Movie', plural:'movies', question:'Which movie?', hint:'Search by movie title', suggestions:['The Matrix','Back to the Future','Jurassic Park','The Princess Bride','Alien','Jaws']},
+  book: {label:'Cast a Book', plural:'books', question:'Which book?', hint:'Search by book title, author or series', suggestions:['Fourth Wing','Guards! Guards!','Pride and Prejudice','A Court of Thorns and Roses','The Hobbit','Dune']},
+  tv: {label:'Cast a TV Show', plural:'TV shows', question:'Which show?', hint:'Search by show title', suggestions:['Breaking Bad','The Wire','Succession','The West Wing','Mad Men','The Office']},
+  universe: {label:'Cast a Universe', plural:'universes', question:'Which universe?', hint:'Search by universe or author', suggestions:['Harry Potter','Discworld','Middle-earth','The Hunger Games','The Expanse','The Empyrean']},
   all: {label:'All titles', plural:'titles', question:'Which title?', hint:'Search by title, author or universe', suggestions:['The Matrix','Fourth Wing','Discworld']},
 }
 type Format = keyof typeof formats
@@ -18,6 +17,15 @@ export type PickerControls = {selection:PickerState; onChange:(next:PickerState)
 const shelves = ['BookTok','Romantasy','Classics','Bestsellers','Fantasy']
 const pageSize = 12
 const posterPaths:Record<string,string> = {
+  'the-princess-bride':'2FC9L9MrjBoGHYjYZjdWQdopVYb.jpg',
+  alien:'vfrQk5IPloGg1v9Rzbh2Eg3VGyM.jpg',
+  jaws:'tjbLSFwi0I3phZwh8zoHWNfbsEp.jpg',
+  'breaking-bad':'ztkUQFLlC19CCMYHW9o1zWhJRNq.jpg',
+  'the-wire':'4lbclFySvugI51fwsyxBTOm4DqK.jpg',
+  succession:'z0XiwdrCQ9yVIr4O0pxzaAYRxdW.jpg',
+  'the-west-wing':'yqDWr5NAE7m1IWrygYwLyEB6pN0.jpg',
+  'mad-men':'7v8iCNzKFpdlrCMcqCoJyn74Nsa.jpg',
+  'the-office':'7DJKHzAi83BmQrWLrYYOqcoKfhR.jpg',
   'the-matrix':'p96dm7sCMn4VYAStA6siNz30G1r.jpg',
   'back-to-the-future':'vN5B5WgYscRGcQpVhHl6p9DDTP0.jpg',
   'jurassic-park':'maFjKnJ62hDQ9E66dKqDZgbUy0H.jpg',
@@ -28,7 +36,7 @@ const normalize = (value:string) => value.normalize('NFKD').replace(/[\u0300-\u0
 function TitleArt({item}:{item:LibraryTitle}) {
   const [failed,setFailed] = useState(false)
   const poster = posterPaths[item.slug]
-  return <span className={'title-art '+(item.type==='book'?'cloth-cover':'film-cover')} aria-hidden="true">
+  return <span className={'title-art '+(item.type==='book'||item.type==='universe'?'cloth-cover':'film-cover')} aria-hidden="true">
     <span>{item.title}</span>
     {poster && !failed && <img src={'https://image.tmdb.org/t/p/w154/'+poster} alt="" onError={()=>setFailed(true)}/>}
   </span>
@@ -62,12 +70,11 @@ export default function CastingLibrary({titles,busy,open,selection,onChange,head
   const showingResults = !!query.trim() || !!shelf || browse
   const start = page*pageSize
   const picks = config.suggestions.map(name=>matches.find(t=>t.title===name)).filter((t):t is LibraryTitle=>!!t)
-  const visible = showingResults ? matches.slice(start,start+pageSize) : [...new Set([...picks,...matches])].slice(0,3)
+  const visible = showingResults ? matches.slice(start,start+pageSize) : [...new Set([...picks,...matches])].slice(0,6)
 
   function changeFormat(next:Format) {
     setFormatChosen(true)
-    onChange({...initialPicker,format:next,query})
-    search.current?.focus({preventScroll:true})
+    onChange({...initialPicker,format:next})
   }
 
   return <section className="casting-library" aria-labelledby="library-heading">
@@ -76,9 +83,9 @@ export default function CastingLibrary({titles,busy,open,selection,onChange,head
       ? <CastingTip key={visible[0].slug} target="title" heading="Open a title." message="Pick a title from the results to see its roles." prefer="below"/>
       : formatChosen || showingResults
       ? <CastingTip target="search" heading="Find your story." message="Type a title here, or choose a suggestion below."/>
-      : <CastingTip target="format" heading="Movie or book?" message="Pick what you want to cast." prefer="right"/>)}
+      : <CastingTip target="format" heading="Choose a format." message="Pick what you want to cast." prefer="right"/>)}
     <div className="primary-formats" data-casting-tip="format" role="group" aria-label="Choose a casting format">
-      {(['movie','book'] as const).map(key=><button key={key} type="button" aria-pressed={format===key} onClick={()=>changeFormat(key)}>{formats[key].label}</button>)}
+      {(['movie','book','tv','universe'] as const).map(key=><button key={key} type="button" aria-pressed={format===key} onClick={()=>changeFormat(key)}>{formats[key].label}</button>)}
     </div>
     <form className="title-search" role="search" onSubmit={e=>{e.preventDefault();results.current?.querySelector('button')?.focus()}}>
       <div className="title-query"><label htmlFor="library-search">{config.question}</label>
@@ -107,14 +114,8 @@ export default function CastingLibrary({titles,busy,open,selection,onChange,head
           <button disabled={start+pageSize>=matches.length} onClick={()=>onChange({...selection,page:page+1})}>Next titles</button>
         </div>}
       </>}
-    {!showingResults&&<section className="featured-actors" aria-labelledby="featured-actors-heading">
-      <Subheading id="featured-actors-heading">Actors you can cast</Subheading>
-      <div>{featuredActors.map(name=><figure key={name}>
-        <ActorPortrait name={name} className="featured-headshot" eager/><figcaption>{name}</figcaption>
-      </figure>)}</div>
-    </section>}
-    <div className="other-formats" role="group" aria-label="More casting formats">
-      {(['tv','universe','all'] as const).map(key=><button className="text-link" key={key} aria-pressed={format===key} onClick={()=>changeFormat(key)}>{formats[key].label}</button>)}
+    <div className="other-formats">
+      <button className="text-link" type="button" aria-pressed={format==='all'} onClick={()=>changeFormat('all')}>{formats.all.label}</button>
     </div>
   </section>
 }

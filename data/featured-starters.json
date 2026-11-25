@@ -145,7 +145,7 @@
         "picks": [
           "tmdb:2037",
           "tmdb:1225953",
-          "tmdb:53240",
+          "tmdb:83860",
           "tmdb:64342",
           "tmdb:2954",
           "tmdb:2178"
@@ -191,7 +191,7 @@
         "picks": [
           "tmdb:10871",
           "tmdb:4785",
-          "tmdb:76788",
+          "tmdb:98103",
           "tmdb:1216606",
           "tmdb:1489211",
           "tmdb:40462"
@@ -202,7 +202,7 @@
         "picks": [
           "tmdb:61178",
           "tmdb:11275",
-          "tmdb:10980",
+          "tmdb:1429453",
           "tmdb:1278487",
           "tmdb:79082",
           "tmdb:52792"
@@ -320,7 +320,7 @@
         "picks": [
           "tmdb:19",
           "tmdb:8447",
-          "tmdb:19274",
+          "tmdb:85931",
           "tmdb:52775",
           "tmdb:39995",
           "tmdb:25147"
@@ -342,7 +342,7 @@
         "picks": [
           "tmdb:17486",
           "tmdb:18999",
-          "tmdb:6730",
+          "tmdb:1639847",
           "tmdb:9273",
           "tmdb:44735",
           "tmdb:72873"
@@ -1776,6 +1776,30 @@
       "image": "https://image.tmdb.org/t/p/w500/zQ0hWHh3tzaOOziPbABQI8s9WCu.jpg",
       "knownFor": "Cruella; Harry Potter and the Prisoner of Azkaban; Harry Potter and the Order of the Phoenix; Harry Potter and the Deathly Hallows: Part 2; Beauty and the Beast; Cheers; King Lear",
       "nationality": "British",
+      "biography": ""
+    },
+    "tmdb:85931": {
+      "id": "tmdb:85931",
+      "name": "D.L. Hughley",
+      "image": "https://image.tmdb.org/t/p/w500/xhOo0FVdzYt5mnIrZlITKCEtbW9.jpg",
+      "knownFor": "Studio 60 on the Sunset Strip",
+      "nationality": "",
+      "biography": ""
+    },
+    "tmdb:1639847": {
+      "id": "tmdb:1639847",
+      "name": "Yahya Abdul-Mateen II",
+      "image": "https://image.tmdb.org/t/p/w500/79VdVjUoiYGcgjOT9UmE5XIpoZM.jpg",
+      "knownFor": "The Matrix Resurrections; Aquaman; Candyman",
+      "nationality": "",
+      "biography": ""
+    },
+    "tmdb:83860": {
+      "id": "tmdb:83860",
+      "name": "Aldis Hodge",
+      "image": "https://image.tmdb.org/t/p/w500/enDU0pemco1mFxxdLKUzWakC6sk.jpg",
+      "knownFor": "Aldis Hodge",
+      "nationality": "Georgia",
       "biography": ""
     }
   }

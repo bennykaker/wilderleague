@@ -166,6 +166,7 @@ export async function getRolesForTitle(slug: string): Promise<Role[]> {
 import fs from 'fs'
 import path from 'path'
 import Papa from 'papaparse'
+import {reviewedPicks} from '../../lib/tester/editorial-casting'
 
 let suggestionsByTitle: Record<string, Record<string, string[]>> | undefined
 
@@ -179,7 +180,8 @@ export function getAllTitleSuggestions() {
   }).data
   for (const row of rows) {
     const roles = result[row.movie_slug] ??= {}
-    roles[row.role_name] = (row.suggestions ?? '').split(';').map(name => name.trim()).filter(Boolean)
+    const reviewed = reviewedPicks(row.movie_slug, row.role_name)
+    roles[row.role_name] = reviewed ? [...reviewed] : (row.suggestions ?? '').split(';').map(name => name.trim()).filter(Boolean)
   }
   suggestionsByTitle = result
   return result

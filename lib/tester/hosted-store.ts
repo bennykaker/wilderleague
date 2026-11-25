@@ -1,4 +1,6 @@
 import {houseId,weeklySource} from './board-programme'
+import starters from '../../data/featured-starters.json'
+import {fitsEditorialCast,reviewedPicks} from './editorial-casting'
 import {houseCastId} from './house-cast-id'
 import type {Challenge} from './model'
 import type {BoardCategory,Vote} from './leaderboard'
@@ -44,6 +46,25 @@ export class HostedStore{
   if(error)throw new StoreError('The leaderboard could not be loaded.',503)
   return (data as CastRecord[]).map(publicCastRecord)
  }
+ async seedReviewedExamples(board:Challenge, casts:CastRecord[]) {
+  if(!board.roles.some(role=>reviewedPicks(board.title,role.name)))return false
+  const key=board.id.startsWith('weekly:')?weeklySource(board.id):board.id
+  const slates:Record<string,{picks:string[];pitch:string}[]>=starters.slates
+  const actors:Record<string,CastSnapshot['actors'][number]>=starters.actors
+  if(!key||!Object.hasOwn(slates,key))return false
+  const rows=slates[key].map((slate,slot)=>{
+    const snapshot={challenge:board,actors:slate.picks.map(id=>actors[id]),pitch:slate.pitch}
+    if(!fitsEditorialCast(snapshot))throw Error('Invalid editorial lineup for '+board.id)
+    return {id:houseCastId(board.id,slot+5),user_id:houseId,challenge_id:board.id,
+      fingerprint:'reviewed-v1-'+(slot+1),snapshot,published:true}
+  })
+  const present=new Set(casts.map(c=>c.id))
+  const missing=rows.filter(row=>!present.has(row.id))
+  if(!missing.length)return false
+  const result=await this.client.from('wl_beta_casts').upsert(missing,{onConflict:'id',ignoreDuplicates:true})
+  if(result.error)throw new StoreError('The featured example casts could not be loaded.',503)
+  return true
+ }
  async seedWeekly(week:Challenge){
   const slug=weeklySource(week.id)
   if(!slug)return
@@ -54,7 +75,7 @@ export class HostedStore{
   const rows=(data||[]).flatMap(row=>{
     const slot=/^house-v1-([1-5])$/.exec(row.fingerprint)
     const snapshot=row.snapshot as CastSnapshot
-    if(!slot||snapshot.challenge.roles.length!==week.roles.length||
+    if(!slot||!fitsEditorialCast(snapshot)||snapshot.challenge.roles.length!==week.roles.length||
       !week.roles.every((role,i)=>role.name===snapshot.challenge.roles[i].name))return []
     return [{id:houseCastId(week.id,Number(slot[1])-1),user_id:houseId,challenge_id:week.id,
       fingerprint:row.fingerprint,snapshot:{...snapshot,challenge:week},published:true}]

@@ -1,3 +1,4 @@
+import {fitsEditorialRole, reviewedPicks} from '../../../lib/tester/editorial-casting'
 import { notFound } from 'next/navigation'
 import CastingBoard from '../../components/CastingBoard'
 import { getEnrichedActors, type EnrichedActor } from '../../data/enrichedActors'
@@ -126,7 +127,7 @@ export default async function ChallengePage({ params }: { params: Promise<{ id: 
     castingProfile: a.casting_profile || '',
   }))
 
-  const poolNameSet = new Set(actors.map(a => a.name.toLowerCase()))
+  const poolByName = new Map(poolActors.map(a => [a.name.toLowerCase(), a]))
 
   // Build Marlowe's Picks: each role gets 6 unique suggestions from the pool.
   // Use a global seen set so the same actor isn't suggested for multiple roles.
@@ -136,15 +137,18 @@ export default async function ChallengePage({ params }: { params: Promise<{ id: 
   const globalSeen = new Set<string>()
 
   for (const role of roles) {
-    const csvNames = (suggestions[role.role_name] ?? []).filter(n => poolNameSet.has(n.toLowerCase()))
+    const reviewed = reviewedPicks(title.title, role.role_name)
+    const csvNames = (suggestions[role.role_name] ?? []).filter(name => {
+      const actor = poolByName.get(name.toLowerCase())
+      return actor && fitsEditorialRole(reviewed, actor.name, actor.race_ethnicity)
+    })
     csvNames.forEach(n => globalSeen.add(n.toLowerCase()))
     if (csvNames.length >= 6) { filteredSuggestions[role.role_name] = csvNames.slice(0, 6); continue }
 
     // Match gender of original actor so we don't suggest men for female roles
     const originalGender = genderMap.get((role.original_actor ?? '').toLowerCase()) ?? ''
-    const genderFiltered = originalGender
-      ? poolSorted.filter(a => a.gender === originalGender).map(a => a.name)
-      : poolSorted.map(a => a.name)
+    const genderFiltered = poolSorted.filter(a => (!originalGender || a.gender === originalGender) &&
+      fitsEditorialRole(reviewed, a.name, a.race_ethnicity)).map(a => a.name)
 
     const extras: string[] = []
     const localSeen = new Set(csvNames.map(n => n.toLowerCase()))

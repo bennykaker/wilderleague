@@ -1,5 +1,9 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Editorial casting rule
+
+Cast Black characters with Black performers in Wilder League examples, house casts and role suggestions. When adding a title, review its characters and record relevant roles and picks in `lib/tester/editorial-casting.ts`. Check each House Rules pick against the challenge’s eligible universe.
+
 ## Getting Started
 
 First, run the development server:

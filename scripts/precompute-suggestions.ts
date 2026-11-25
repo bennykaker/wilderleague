@@ -47,7 +47,7 @@ async function suggestForTitle(
 Film/show: ${title.title} (${title.year}) — ${title.type === 'tv' ? 'TV series' : 'film'}
 Recast budget: $${title.budget}M total
 
-For each role, pick exactly 8 actors from the pool who genuinely fit. Consider physicality, age range, genre credibility, and screen presence. Be specific — no padding with random names.
+For each role, pick exactly 8 actors from the pool who genuinely fit. Consider physicality, age range, genre credibility, and screen presence. Be specific — no padding with random names. Cast Black characters with Black performers. Return fewer names when the pool has fewer suitable actors.
 
 Roles to cast:
 ${roleList}

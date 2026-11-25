@@ -37,3 +37,31 @@ test('uses available performance evidence, omits the original and leaves unknown
   assert.deepEqual(suggestForRole(pool,challenge,role,[],null).map(m=>m.actor.name),['Match'])
   assert.equal(suggestForRole(pool,challenge,{...role,description:'',originalActor:''},[],null).length,0)
 })
+
+test('Tracy Jordan suggestions respect the editorial rule before and after shortlists load',async()=>{
+  const {programmeRoster}=await import('../lib/tester/board-programme')
+  const board=programmeRoster('stunt:30-rock')!,role=board.roles.find(r=>r.name==='Tracy Jordan')!
+  const base={image:'',biography:'',nationality:'',knownFor:'Studio 60 on the Sunset Strip',descriptionTags:['comedy','wit']}
+  const hughley={...base,id:'tmdb:85931',name:'D.L. Hughley'}
+  const rogen={...base,id:'tmdb:19274',name:'Seth Rogen',ethnicity:'white'}
+  const index=await GET().json()
+  assert.ok(index[board.id]['tracy-jordan'].includes(hughley.name))
+  assert.ok(!index[board.id]['tracy-jordan'].includes(rogen.name))
+  for(const lists of [null,{[board.id]:{'tracy-jordan':[rogen.name]}}]){
+    assert.deepEqual(suggestForRole([rogen,hughley],board,role,[],lists,rogen).map(s=>s.actor.name),[hughley.name])
+  }
+})
+
+test('all featured TV examples follow the editorial casting rule',async()=>{
+  const {fitsEditorialCast}=await import('../lib/tester/editorial-casting')
+  const {programmeRoster}=await import('../lib/tester/board-programme')
+  const {default: starters}=await import('../data/featured-starters.json')
+  const actors:Record<string,TesterActor>=starters.actors
+  for(const [id,slates] of Object.entries(starters.slates)){
+    if(id.startsWith('free:'))continue
+    const challenge=programmeRoster(id.startsWith('stunt:')?id:'stunt:'+id)!
+    for(const slate of slates){
+      assert.ok(fitsEditorialCast({challenge,actors:slate.picks.map(id=>actors[id]),pitch:slate.pitch}),id)
+    }
+  }
+})
