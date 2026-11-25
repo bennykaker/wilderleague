@@ -15,7 +15,7 @@ export default function MobileGate() {
     return () => window.removeEventListener('resize', check)
   }, [])
 
-  if (pathname === '/' || pathname === '/quick-cast' || pathname === '/tester' || !isMobile || dismissed) return null
+  if (['/', '/quick-cast', '/tester', '/weekly-challenges', '/casting'].includes(pathname) || !isMobile || dismissed) return null
 
   return (
     <div style={{

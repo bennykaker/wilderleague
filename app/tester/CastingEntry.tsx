@@ -4,20 +4,15 @@ import type {Catalogue,Challenge,LibraryTitle} from '../../lib/tester/model'
 import CastingLibrary, {initialPicker} from './CastingLibrary'
 import TesterApp from './TesterApp'
 import CastingTutorial from './CastingTutorial'
-import WeeklyReboot from './WeeklyReboot'
-import ExampleCasts from './ExampleCasts'
+import ExampleCasts, {BookExampleCast} from './ExampleCasts'
 import ActorPortrait from './ActorPortrait'
 import {CastingTip,CastingTipsProvider} from './CastingTips'
 import {literaryTitles} from '../../lib/tester/books'
 import {starterCatalogue} from '../../lib/tester/starter-catalogue'
 import {useCastingResource} from './useCastingResource'
-import './tester.css'
-import './bookshelf.css'
-import './splash.css'
-import './casting-tips.css'
 
 type Room = 'library'|'guided'
-type Screen = 'starting'|'welcome'|'tutorial'|'room'
+type Screen = 'starting'|'welcome'|'picker'|'tutorial'|'room'
 const hideSplashKey = 'wilderleague:hide-splash'
 
 const welcomeCast = [
@@ -43,22 +38,20 @@ function readRosters(body:unknown):Challenge[] {
   return data.challenges
 }
 
-type EntryProps = {publicMode:boolean; embeddedCatalogue?:Catalogue}
+type EntryProps = {publicMode:boolean; titlePicker?:boolean; embeddedCatalogue?:Catalogue}
 export default function CastingEntry(props:EntryProps) {
   return <CastingTipsProvider><CastingExperience {...props}/></CastingTipsProvider>
 }
 
-function CastingExperience({publicMode,embeddedCatalogue}:EntryProps) {
-  const [screen,setScreen] = useState<Screen>('starting')
+function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:EntryProps) {
+  const [screen,setScreen] = useState<Screen>(titlePicker?'picker':'starting')
   const [hideSplash,setHideSplash] = useState(false)
-  const [atTitlePicker,setAtTitlePicker] = useState(false)
-  const splash = useRef<HTMLElement>(null)
   const [roomTutorial,setRoomTutorial] = useState(false)
   const returnScroll=useRef(0)
   const [mode,setMode] = useState<Room>('library')
   const [selection,setSelection] = useState(initialPicker)
   const [initialTitle,setInitialTitle] = useState('')
-  const titleIndex=useCastingResource('/api/preview/titles',!embeddedCatalogue && (screen==='welcome'||screen==='room'),readTitles)
+  const titleIndex=useCastingResource('/api/preview/titles',!embeddedCatalogue && (screen==='picker'||screen==='room'),readTitles)
   const directory=useCastingResource('/api/preview/actor-directory',!embeddedCatalogue && screen==='room',readDirectory,90000)
   const features=useCastingResource('/api/preview/challenge-rosters',!embeddedCatalogue && screen==='room' && !!directory.value,readRosters)
   const partial=!embeddedCatalogue && !directory.value
@@ -84,22 +77,16 @@ function CastingExperience({publicMode,embeddedCatalogue}:EntryProps) {
       setScreen('room')
     } else if (params.get('tutorial')==='1') {
       setScreen('tutorial')
+    } else if (titlePicker) {
+      setScreen('picker')
+    } else if (location.hash==='#library-heading') {
+      location.replace('/casting')
     } else if (skip && params.get('landing')!=='1') {
       setScreen('room')
     } else {
       setScreen('welcome')
     }
-  },[])
-
-  useEffect(()=>{
-    const heading=splash.current?.querySelector('#library-heading')
-    if (screen!=='welcome' || !heading) return
-    const observer=new IntersectionObserver(([entry])=>{
-      setAtTitlePicker(entry.boundingClientRect.top<(entry.rootBounds?.bottom ?? window.innerHeight))
-    },{rootMargin:'0px 0px -12% 0px'})
-    observer.observe(heading)
-    return ()=>observer.disconnect()
-  },[screen])
+  },[titlePicker])
 
   function enter(room:Room,slug='') {
     if (new URLSearchParams(location.search).get('tutorial')==='1') history.replaceState(null,'',location.pathname)
@@ -116,11 +103,15 @@ function CastingExperience({publicMode,embeddedCatalogue}:EntryProps) {
     window.scrollTo(0,0)
   }
 
-  function selectPath(path:'new'|'expert',slug='') {
+  function rememberPreference(skip:boolean) {
+    setHideSplash(skip)
     try {
-      if (hideSplash) localStorage.setItem(hideSplashKey,'yes')
+      if (skip) localStorage.setItem(hideSplashKey,'yes')
       else localStorage.removeItem(hideSplashKey)
     } catch {}
+  }
+
+  function selectPath(path:'new'|'expert',slug='') {
     if (path==='new') {
       howTo()
     } else {
@@ -130,12 +121,12 @@ function CastingExperience({publicMode,embeddedCatalogue}:EntryProps) {
 
   if (screen==='starting') return <div className="splash-boot" aria-label="Opening WilderLeague" aria-busy="true"/>
   if (screen==='welcome') return <div className="tester wl-splash">
-    <main className="splash-layout" ref={splash}>
+    <main className="splash-layout">
       <section className="welcome-feature" aria-labelledby="welcome-title">
         <div className="welcome-story">
           <div className="welcome-balloon">
             <h1 id="welcome-title"><span>Welcome to </span>Wilder League.</h1>
-            <div className="welcome-jumps"><a className="welcome-jump" href="#example-casts">See our casts</a><a className="welcome-jump" href="#library-heading">Pick a title <span aria-hidden="true">↓</span></a></div>
+            <div className="welcome-jumps"><a className="welcome-jump" href="#example-casts">See our casts</a><a className="welcome-jump" href="/casting">Pick a title</a></div>
             <p className="welcome-lede">Hello, fellow film and book people. I made a game for us.</p>
             <div className="welcome-copy">
               <p>The idea is that you pick an old movie and recast it with actors you think could do a better job.</p>
@@ -143,15 +134,9 @@ function CastingExperience({publicMode,embeddedCatalogue}:EntryProps) {
               <p>For the book nerds, you can cast that novel with actors. Ryan Gosling as Sam Vimes from <em>Guards! Guards!</em>? Is Theo James as Rhysand just too obvious?</p>
               <p>So. You pick your cast. And post it to your favourite feed.</p>
             </div>
+            <a href="/weekly-challenges" className="entry-next" aria-label="Next: Weekly Challenges">Next<span>Weekly Challenges</span></a>
           </div>
-          <div className="splash-paths" role="group" aria-label="Welcome options">
-            {!atTitlePicker&&<CastingTip target="entry" heading="Ready to cast?" message="Take the quick tutorial or go straight to the casting room." prefer="right"/>}
-            <div className="splash-choices" data-casting-tip="entry">
-              <button className="splash-new" onClick={()=>selectPath('new')}>New here<small>Take the quick tutorial</small></button>
-              <button className="splash-expert" onClick={()=>selectPath('expert')}>Expert Caster<small>Enter the casting room</small></button>
-            </div>
-            <label className="splash-preference"><input type="checkbox" checked={hideSplash} onChange={e=>setHideSplash(e.target.checked)}/>Don’t show this to me again</label>
-          </div>
+          <BookExampleCast/>
         </div>
         <div className="welcome-showcase">
           <div className="welcome-portraits" role="group" aria-label="Possible casting choices">
@@ -161,10 +146,24 @@ function CastingExperience({publicMode,embeddedCatalogue}:EntryProps) {
             </figure>)}
           </div>
           <ExampleCasts openTitle={slug=>selectPath('expert',slug)}/>
+          <div className="splash-paths" role="group" aria-label="Welcome options">
+            <CastingTip target="entry" heading="Ready to cast?" message="Take the quick tutorial or go straight to the casting room." prefer="right"/>
+            <div className="splash-choices" data-casting-tip="entry">
+              <button className="splash-new" onClick={()=>selectPath('new')}>New here<small>Take the quick tutorial</small></button>
+              <button className="splash-expert" onClick={()=>selectPath('expert')}>Expert Caster<small>Enter the casting room</small></button>
+            </div>
+            <label className="splash-preference"><input type="checkbox" checked={hideSplash} onChange={e=>rememberPreference(e.target.checked)}/>Don’t show this to me again</label>
+          </div>
         </div>
       </section>
-      <WeeklyReboot/>
-      <CastingLibrary {...picker} headingLevel={2} showTips={atTitlePicker} titles={data.titles||[]} busy={false} open={slug=>selectPath('expert',slug)}/>
+    </main>
+  </div>
+
+  if (screen==='picker') return <div className="tester wl-splash">
+    <main className="splash-layout">
+      <a className="entry-back" href="/weekly-challenges">Back to weekly challenges</a>
+      <CastingLibrary {...picker} titles={data.titles||[]} busy={false}
+        open={slug=>location.assign('/?title='+encodeURIComponent(slug))}/>
     </main>
   </div>
 

@@ -14,6 +14,19 @@ type Example = {
   picks:Pick[]
 }
 
+const bookExample = {
+  title:'A Court of Thorns and Roses',
+  pitch:'Give Theo James the Spring Court. Dev Patel can make Rhysand’s offer sound like a favour right up until Feyre hears the price.',
+  slug:'book-sarah-j-maas-a-court-of-thorns-and-roses', action:'Cast this book',
+  picks:[
+    {actor:'Margaret Qualley', role:'Feyre Archeron', photo:'jStNyMj3acpLuH48awLVLqqlyaV'},
+    {actor:'Theo James', role:'Tamlin', photo:'lSC4cMhcQeCjPFkK6qCjSGDSeR3'},
+    {actor:'Dev Patel', role:'Rhysand', photo:'1g07SUVwZHvKgM1Z7H4RYIEOXcm'},
+    {actor:'Domhnall Gleeson', role:'Lucien Vanserra', photo:'qSSHBmfD4keoBfkaBBLoOfkpkjU'},
+    {actor:'Eva Green', role:'Amarantha', photo:'8MqXy7Jd6HsRSBFK05J0KrR2x5Z'},
+  ],
+}
+
 const examples:Example[] = [
   {
     id:'cheers', label:'Cheers', title:<>The <em>Cheers</em> reboot</>,
@@ -26,18 +39,6 @@ const examples:Example[] = [
       {actor:'David Harbour', role:'Norm Peterson', photo:'qMFtMWlYVtFVyBoBhX5IoA5sN5a'},
       {actor:'Richard Kind', role:'Cliff Clavin', photo:'yWmuVQeQUzb5OSMVDoWkR0IylCK'},
       {actor:'Stephen Root', role:'Coach Ernie Pantusso', photo:'2Zwi6AydqQQ9InVdhjYcfJXNzkp'},
-    ],
-  },
-  {
-    id:'acotar', label:'Romantasy', title:<em>A Court of Thorns and Roses</em>,
-    pitch:'Give Theo James the Spring Court. Dev Patel can make Rhysand’s offer sound like a favour right up until Feyre hears the price.',
-    slug:'book-sarah-j-maas-a-court-of-thorns-and-roses', action:'Cast this book',
-    picks:[
-      {actor:'Margaret Qualley', role:'Feyre Archeron', photo:'jStNyMj3acpLuH48awLVLqqlyaV'},
-      {actor:'Theo James', role:'Tamlin', photo:'lSC4cMhcQeCjPFkK6qCjSGDSeR3'},
-      {actor:'Dev Patel', role:'Rhysand', photo:'1g07SUVwZHvKgM1Z7H4RYIEOXcm'},
-      {actor:'Domhnall Gleeson', role:'Lucien Vanserra', photo:'qSSHBmfD4keoBfkaBBLoOfkpkjU'},
-      {actor:'Eva Green', role:'Amarantha', photo:'8MqXy7Jd6HsRSBFK05J0KrR2x5Z'},
     ],
   },
   {
@@ -62,6 +63,16 @@ function CastLineup({picks}:{picks:Pick[]}) {
       <div><strong>{pick.actor}</strong><span>as {pick.role}</span>{pick.credit && <small>{pick.credit}</small>}</div>
     </li>)}
   </ul>
+}
+
+export function BookExampleCast() {
+  return <section className="featured-book example-sheet sheet-acotar" aria-labelledby="featured-book-title">
+    <p className="book-byline">Example book cast · Sarah J. Maas</p>
+    <h2 id="featured-book-title"><em>{bookExample.title}</em></h2>
+    <CastLineup picks={bookExample.picks}/>
+    <p className="example-pitch">{bookExample.pitch}</p>
+    <a className="book-play" href={'/?title='+bookExample.slug}>{bookExample.action}</a>
+  </section>
 }
 
 export default function ExampleCasts({openTitle}:{openTitle:(slug:string)=>void}) {
