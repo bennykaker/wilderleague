@@ -9,6 +9,7 @@ import {coreRosters} from '../tester/challenges'
 import {roleKey,suggestForRole,type RoleShortlists} from '../tester/suggestions'
 import {reviewedPicks,fitsEditorialRole} from '../tester/editorial-casting'
 import type {TesterActor,TesterRole} from '../tester/model'
+import {completeOpeningLineup} from './opening-lineup'
 import {hearMeOut} from './hear-me-out'
 import type {Pick,Property} from './model'
 
@@ -110,13 +111,14 @@ async function buildProperty(slug:string):Promise<Property> {
     }
     return {id,name:role.name,choices}
   })
-  return {slug,title:roster.title,roles}
+  const source=new Map(roster.roles.map(role=>[characterKey(slug,role.name),role]))
+  return {slug,title:roster.title,roles:completeOpeningLineup(slug,roster.title,roles,source,directory.actors)}
 }
-const localProperty=unstable_cache(buildProperty,['top-cast-property-v1'],{revalidate:60})
+const localProperty=unstable_cache(buildProperty,['top-cast-property-v2'],{revalidate:60})
 export async function getProperty(slug:string):Promise<Property>{
   if(process.env.WL_CLOUDFLARE!=='1')return localProperty(slug)
   // Cache only public candidate lists. Votes and viewer identity always come from live storage.
-  const cache=await caches.open('top-cast-candidates-v1')
+  const cache=await caches.open('top-cast-candidates-v2')
   const key=new Request('https://www.wilderleague.com/__worker-cache/top-cast/'+slug)
   const hit=await cache.match(key)
   if(hit)return hit.json() as Promise<Property>

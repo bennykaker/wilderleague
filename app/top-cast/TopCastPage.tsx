@@ -98,7 +98,7 @@ export default function TopCastPage({slug}:{slug:string}){
   const names=actorQuery.trim()?(directory.value??[]).filter(a=>roleKey(a.name).includes(roleKey(actorQuery))).slice(0,8):[]
   return <>
     <header className="cast-hero"><div><h1>Top Cast</h1>
-      <p>Who gets the part? Vote on each character. When a pick has {replacementMargin} more downvotes than upvotes, the next actor takes the role.</p>
+      <p>Opening picks come from published casts and the actor catalogue. Vote on each character. When a pick has {replacementMargin} more downvotes than upvotes, the next actor takes the role.</p>
     </div><PropertySearch slug={slug}/></header>
     {error?<p role="alert">{error} <button onClick={()=>setReload(n=>n+1)}>Try again</button></p>:!board?<p role="status">Opening cast…</p>:<section aria-labelledby="cast-property">
       <div className="lineup-heading"><h2 id="cast-property">{board.title}</h2><a href={'/?title='+encodeURIComponent(slug)}>Cast it yourself</a></div>

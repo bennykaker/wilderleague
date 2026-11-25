@@ -58,3 +58,15 @@ test('new nominations open empty roles and cannot displace an incumbent before v
     assert.equal(request('m',{kind:'nominate',role:'one',pick:pick('B')}).status,409)
   }finally{db.close()}
 })
+
+test('unsubmitted supporting roles get distinct opening actors and backups without taking a curated lead',async()=>{
+  const {completeOpeningLineup}=await import('../lib/top-cast/opening-lineup')
+  const actors=Array.from({length:30},(_,i)=>({...pick('candidate-'+i),image:'photo',knownFor:'A Film',biography:'',nationality:'',ethnicity:i%2?'Black':'white'}))
+  const roles=[{id:'unknown',name:'Supporting role',choices:[]},{id:'tracy',name:'Tracy Jordan',choices:[actors[1]]}]
+  const source=new Map(roles.map(r=>[r.id,{id:r.id,name:r.name,description:'',originalActor:''}]))
+  completeOpeningLineup('30-rock','30 Rock',roles,source,actors)
+  assert.equal(roles[1].choices[0].id,actors[1].id)
+  assert.ok(roles.every(r=>r.choices.length>=3))
+  assert.ok(!roles[0].choices.some(a=>a.id===actors[1].id))
+  assert.ok(roles[1].choices.every(p=>actors.find(a=>a.id===p.id)?.ethnicity==='Black'))
+})

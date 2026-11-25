@@ -11,7 +11,7 @@ export const hearMeOut=[
     picks:[
       {role:'Brody',name:'Bill Hader',photo:'qyT50vQ9PQIEctE1IxDTEsBKstU'},
       {role:'Quint',name:'Walton Goggins',photo:'5lcVMJbWrNDFiWa1WxK4oR8zwev'},
-      {role:'Hooper',name:'Daniel Radcliffe',photo:'e64VeB4MYbwm2tOhyLY1h7XQQ8N'},
+      {role:'Hooper',name:'Daniel Radcliffe',photo:'e64VeB4Mybwm2tOhyLY1h7XQQ8N'},
     ]},
   {category:'Book',title:'Guards! Guards!',slug:'book-terry-pratchett-guards-guards',
     pitch:'Steve Buscemi’s Vimes has spent years finding the exact amount of police work that keeps the pub within walking distance. Then John Cena turns up with a freshly polished badge and every law in Ankh-Morpork memorised.',
