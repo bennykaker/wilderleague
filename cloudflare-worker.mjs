@@ -6,6 +6,7 @@ import renderer from '@resvg/resvg-wasm/index_bg.wasm'
 import geist from 'next/dist/compiled/@vercel/og/Geist-Regular.ttf'
 
 export * from './.open-next/worker.js'
+export {ThrowdownLeague} from './lib/throwdown/worker.mjs'
 export {TopCastBallots} from './lib/top-cast/worker.mjs'
 
 let rendererReady

@@ -12,8 +12,8 @@
     "binding": "ASSETS",
     "directory": ".open-next/assets"
   },
-  "durable_objects": { "bindings": [{ "name": "TOP_CAST", "class_name": "TopCastBallots" }] },
-  "migrations": [{ "tag": "top-cast-v1", "new_sqlite_classes": ["TopCastBallots"] }],
+  "durable_objects": { "bindings": [{ "name": "TOP_CAST", "class_name": "TopCastBallots" }, { "name": "THROWDOWN", "class_name": "ThrowdownLeague" }] },
+  "migrations": [{ "tag": "top-cast-v1", "new_sqlite_classes": ["TopCastBallots"] }, { "tag": "throwdown-v1", "new_sqlite_classes": ["ThrowdownLeague"] }],
   "services": [
     {
       "binding": "WORKER_SELF_REFERENCE",

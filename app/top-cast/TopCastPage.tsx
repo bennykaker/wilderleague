@@ -1,5 +1,6 @@
 'use client'
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useState} from 'react'
+import MemberSignIn from '../tester/MemberSignIn'
 import ActorPortrait from '../tester/ActorPortrait'
 import {useCastingResource} from '../tester/useCastingResource'
 import {roleKey} from '../../lib/tester/suggestions'
@@ -34,32 +35,6 @@ function PropertySearch({slug}:{slug:string}){
       </>}
     </div>:<div className="quick-properties">{quickTitles.map(([title,id])=><a key={id} href={linkFor(id)} aria-current={slug===id?'page':undefined}>{title}</a>)}</div>}
   </div>
-}
-
-function SignIn({done,close}:{done:()=>void;close:()=>void}){
-  const dialog=useRef<HTMLDialogElement>(null)
-  const [register,setRegister]=useState(false),[message,setMessage]=useState(''),[busy,setBusy]=useState(false)
-  useEffect(()=>{const node=dialog.current;node?.showModal();return()=>node?.close()},[])
-  return <dialog ref={dialog} className="cast-sign-in" aria-labelledby="tc-auth-title" onCancel={close}>
-    <form onSubmit={async e=>{
-      e.preventDefault();setBusy(true);setMessage('')
-      const values=new FormData(e.currentTarget)
-      try{
-        const res=await fetch('/api/preview/'+(register?'register':'login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(values))})
-        const result=await res.json()
-        if(!res.ok)throw Error(result.error||'Unable to sign in.')
-        done()
-      }catch(err){setMessage(err instanceof Error?err.message:'Unable to sign in.')}finally{setBusy(false)}
-    }}>
-      <h2 id="tc-auth-title">{register?'Create an account':'Sign in to Top Cast'}</h2>
-      <label>Username<input autoFocus required name="username" autoComplete="username"/></label>
-      <label>Password<input required name="password" type="password" autoComplete={register?'new-password':'current-password'}/></label>
-      {message&&<p role="alert">{message}</p>}
-      <button className="primary" disabled={busy}>{register?'Create account':'Sign in'}</button>
-      <button type="button" onClick={close}>Cancel</button>
-      <button className="auth-switch" type="button" onClick={()=>{setRegister(!register);setMessage('')}}>{register?'Use an existing account':'Create an account'}</button>
-    </form>
-  </dialog>
 }
 
 export default function TopCastPage({slug}:{slug:string}){
@@ -123,6 +98,6 @@ export default function TopCastPage({slug}:{slug:string}){
       {!roles.length&&<p>No matching characters.</p>}
       {roles.length>limit&&<button className="more-roles" onClick={()=>setLimit(n=>n+12)}>Show more characters</button>}
     </section>}
-    {pending&&<SignIn close={()=>setPending(null)} done={()=>{const action=pending;setPending(null);setBoard(b=>b?{...b,signedIn:true}:b);void send(action,true)}}/>}
+    {pending&&<MemberSignIn title="Sign in to Top Cast" close={()=>setPending(null)} done={()=>{const action=pending;setPending(null);setBoard(b=>b?{...b,signedIn:true}:b);void send(action,true)}}/>}
   </>
 }

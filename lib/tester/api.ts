@@ -42,6 +42,21 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
   }
   if(req.method==='GET'){
    if(action==='title'){try{return json({challenge:await resolveTitle(url.searchParams.get('slug')||'')})}catch(e){throw new StoreError((e as Error).message,404)}}
+   if(action==='throwdown'){
+    const {openArena}=await import('../throwdown/service')
+    return json(await openArena(url.searchParams.get('challenge'),user?.id??'',directory))
+   }
+   if(action==='trophy-room'){
+    const name=url.searchParams.get('member')||requireUser().username
+    if(!/^[A-Za-z0-9_]{3,24}$/.test(name))throw new StoreError('Member not found.',404)
+    const at=url.searchParams.get('before'),id=url.searchParams.get('id')
+    if((at||id)&&(!at||!/^\d{4}-\d{2}-\d{2}T[0-9:.+-]+Z?$/.test(at)||!id||!/^[a-f0-9-]{36}$/i.test(id)))throw new StoreError('Invalid page.')
+    const page=await store.trophyPage(name,user?.id??'',at&&id?{at,id}:undefined)
+    if(!page)throw new StoreError('Member not found.',404)
+    const {throwdown}=await import('../throwdown/storage')
+    const stats=await throwdown({kind:'record',owner:page.member.id,ids:page.casts.map(c=>c.id)})
+    return json({...page,...stats,own:page.member.id===user?.id,member:{username:page.member.username,since:page.member.since}})
+   }
    if(action==='me')return json({user})
    if(action==='catalogue')return json(await catalogue())
    if(action==='mine')return json({casts:await store.mine(requireUser())})
@@ -102,7 +117,28 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
    catch(error){judging=error instanceof StoreError && error.status===429?'budget':'unavailable'}
    return json({cast:await withScores(cast),judging},200,headers)
   }
+  if(action==='throwdown'){
+   const voter=requireUser()
+   if(typeof body.id!=='string'||body.id.length!==36)throw new StoreError('Select a current matchup.')
+   const {throwdown}=await import('../throwdown/storage')
+   await store.limit('throwdown:'+voter.id,180,60000)
+   if(body.action==='vote'&&typeof body.choice==='string'&&body.choice.length<=64)return json(await throwdown({kind:'vote',member:voter.id,id:body.id,choice:body.choice}))
+   if(body.action==='react'&&typeof body.emoji==='string')return json(await throwdown({kind:'react',member:voter.id,id:body.id,emoji:body.emoji}))
+   throw new StoreError('Choose a cast or a reaction.')
+  }
+  async function enterIfRequested(roster:Challenge,write:()=>Promise<CastRecord|null>|CastRecord|null,submitted:boolean,headers:Record<string,string>={}){
+   if(body.throwdown!==true)return saved(await write(),submitted,headers)
+   requireUser()
+   if(!submitted)throw new StoreError('Choose Throw it down to publish this cast.')
+   const {prepareEntry,enterCast}=await import('../throwdown/service')
+   const arena=await prepareEntry(roster,directory)
+   const cast=await write()
+   if(!cast)throw new StoreError('Cast not found.',404)
+   await enterCast(arena,cast)
+   return saved(cast,true,headers)
+  }
   if(action==='save'){
+   if(body.throwdown===true)requireUser()
    // Only public sharing can use a guest identity. It never grants account access.
    if(!user && body.publish!==true)requireUser()
    if(!user)await store.limit('guest-share:'+visitor,10,3600000)
@@ -119,14 +155,16 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
     }
    }
    await store.limit('save:'+owner.id,30,3600000)
-   return saved(await store.save(owner,makeSnapshot(input,cat),input.publish),input.publish,headers)
+   const snapshot=makeSnapshot(input,cat),member=owner
+   return await enterIfRequested(cat.challenges.find(c=>c.id===input.challengeId)!,()=>store.save(member,snapshot,input.publish),input.publish,headers)
   }
   if(action==='publish'){
    const owner=requireUser();if(typeof body.id!=='string')throw new StoreError('Invalid cast.')
    const existing=await store.cast(body.id,owner.id);if(!existing||existing.ownerId!==owner.id)throw new StoreError('Cast not found.',404)
    const c=existing.snapshot.challenge,candidate={challengeId:c.id,roleIds:c.roles.map(r=>r.id),picks:existing.snapshot.actors.map(a=>a.id),pitch:existing.snapshot.pitch,publish:true,custom:{title:c.title,kind:c.season.split(' ')[1],roles:(existing.snapshot.rosterRoles||c.roles).map(r=>r.name)}}
    const cat=await castCatalogue(candidate);try{validateCast(candidate,cat)}catch{throw new StoreError('This saved cast has choices that are no longer eligible. Open it and choose replacements before sharing.')}
-   return saved(await store.publish(owner,body.id),true)
+   const id=body.id
+   return await enterIfRequested(cat.challenges.find(r=>r.id===c.id)!,()=>store.publish(owner,id),true)
   }
   if(action==='vote'){
    const voter=requireUser();await store.limit('vote:'+voter.id,120,60000)

@@ -1,26 +1,9 @@
-import { redirect } from 'next/navigation'
-import { createClient } from '../../lib/supabase/server'
-import TrophyRoom from '../components/TrophyRoom'
-
-export default async function TrophyRoomPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) redirect('/login')
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('is_member, is_director, username')
-    .eq('id', user.id)
-    .single()
-
-  if (!profile?.is_member && !profile?.is_director) redirect('/pricing')
-
-  const { data: casts } = await supabase
-    .from('saved_casts')
-    .select('*')
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false })
-
-  return <TrophyRoom casts={casts ?? []} username={profile?.username ?? null} />
+import CastPages from '../tester/CastPages'
+import LegacyRoom from './LegacyRoom'
+import TrophyRoom from './TrophyRoom'
+import '../throwdown/throwdown.css'
+export const metadata={title:'Trophy Room · Wilder League'}
+export default async function Page({searchParams}:{searchParams:Promise<{archive?:string}>}){
+  if((await searchParams).archive==='1')return <LegacyRoom/>
+  return <CastPages current="Trophy Room"><TrophyRoom/></CastPages>
 }

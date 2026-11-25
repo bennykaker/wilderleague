@@ -15,7 +15,7 @@ export default function MobileGate() {
     return () => window.removeEventListener('resize', check)
   }, [])
 
-  if (['/', '/quick-cast', '/tester', '/weekly-challenges', '/casting'].includes(pathname) || !isMobile || dismissed) return null
+  if (['/', '/quick-cast', '/tester', '/weekly-challenges', '/casting', '/throwdown', '/trophy-room'].includes(pathname) || pathname.startsWith('/trophy-room/') || !isMobile || dismissed) return null
 
   return (
     <div style={{

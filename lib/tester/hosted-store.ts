@@ -8,7 +8,7 @@ import {isValidNewPassword,MAX_PASSWORD_LENGTH,passwordLengthMessage} from './pa
 import {createServiceClient} from '../supabase/service'
 import {randomBytes,randomUUID,createHash,scrypt as scryptCallback,timingSafeEqual} from 'node:crypto'
 import {promisify} from 'node:util'
-import {StoreError} from './store'
+import {castFingerprint,checkTrophyCursor,newMemberId,privateCopyFingerprint,StoreError,trophyCast,trophyMember,trophyPageSize,type TrophyCursor} from './store'
 import type {CastRecord,CastSnapshot,User} from './model'
 import {isGuestUsername,publicCastRecord} from './guest'
 const scrypt=promisify(scryptCallback),hash=(s:string)=>createHash('sha256').update(s).digest('hex')
@@ -20,7 +20,7 @@ export class HostedStore{
  async register(username:unknown,password:unknown):Promise<User>{
   if(typeof username!=='string'||! /^[A-Za-z0-9_]{3,24}$/.test(username))throw new StoreError('Use 3–24 letters, numbers or underscores for your username.')
   if(!isValidNewPassword(password))throw new StoreError(passwordLengthMessage)
-  const id=randomUUID(),salt=randomBytes(16).toString('hex'),derived=await scrypt(password,salt,64) as Buffer
+  const id=newMemberId(),salt=randomBytes(16).toString('hex'),derived=await scrypt(password,salt,64) as Buffer
   await this.rpc('register',{id,username,salt,password_hash:derived.toString('hex')});return {id,username}
  }
  async createGuest():Promise<User>{
@@ -38,9 +38,38 @@ export class HostedStore{
  async user(token:string|undefined):Promise<User|null>{const user:User|null=token?await this.rpc('user',{token:hash(token)}):null;return user&&!isGuestUsername(user.username)?user:null}
  async guest(token:string|undefined):Promise<User|null>{const user:User|null=token?await this.rpc('user',{token:hash(token)}):null;return user&&isGuestUsername(user.username)?user:null}
  async logout(token:string|undefined){if(token)await this.rpc('logout',{token:hash(token)})}
- async save(user:User,snapshot:CastSnapshot,publish:boolean):Promise<CastRecord>{const fingerprint=hash(JSON.stringify({actors:snapshot.actors.map(a=>a.id),...(snapshot.rosterRoles||snapshot.challenge.literary?{roles:snapshot.challenge.roles.map(r=>r.id)}:{}),pitch:snapshot.pitch,...(snapshot.challenge.id==='custom'?{custom:snapshot.challenge,...(snapshot.rosterRoles?{rosterRoles:snapshot.rosterRoles}:{})}: {})}));const id=await this.rpc('save',{id:randomUUID(),user:user.id,challenge:snapshot.challenge.id,snapshot,fingerprint,publish});return (await this.cast(id,user.id))!}
+ async save(user:User,snapshot:CastSnapshot,publish:boolean):Promise<CastRecord>{
+  const base=castFingerprint(snapshot)
+  let fingerprint=base
+  for(;;){
+   const id=await this.rpc('save',{id:randomUUID(),user:user.id,challenge:snapshot.challenge.id,snapshot,fingerprint,publish})
+   const cast=await this.cast(id,user.id)
+   if(!cast)throw new StoreError('The cast could not be loaded.',503)
+   if(publish || !cast.published)return cast
+   const latest=await this.client.from('wl_beta_casts').select('fingerprint,published').eq('user_id',user.id)
+    .eq('challenge_id',snapshot.challenge.id).like('fingerprint',base+'.%').order('fingerprint',{ascending:false}).limit(1).maybeSingle()
+   if(latest.error)throw new StoreError('The private cast could not be saved.',503)
+   fingerprint=privateCopyFingerprint(base,latest.data)
+  }
+ }
  async cast(id:string,viewer=''):Promise<CastRecord|null>{const cast:CastRecord|null=await this.rpc('cast',{id,viewer});return cast?publicCastRecord(cast):null}
  async mine(user:User):Promise<CastRecord[]>{const casts:CastRecord[]=await this.rpc('mine',{viewer:user.id});return casts.map(publicCastRecord)}
+ async trophyPage(username:string,viewerId:string,before?:TrophyCursor){
+  checkTrophyCursor(before)
+  if(!/^[a-z0-9_]{3,24}$/i.test(username))return null
+  const account=await this.client.from('wl_beta_users').select('id,username').eq('username_key',username.toLowerCase()).neq('id',houseId).maybeSingle()
+  if(account.error)throw new StoreError('The member profile could not be loaded.',503)
+  if(!account.data)return null
+  const member=trophyMember(account.data.id,account.data.username)
+  let query=this.client.from('wl_beta_casts').select('id,challenge_id,created_at,published,snapshot')
+   .eq('user_id',member.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(trophyPageSize+1)
+  if(member.id!==viewerId)query=query.eq('published',true)
+  if(before)query=query.or(`created_at.lt.${before.at},and(created_at.eq.${before.at},id.lt.${before.id})`)
+  const {data,error}=await query
+  if(error)throw new StoreError('Cast history could not be loaded.',503)
+  const casts=data.slice(0,trophyPageSize).map(row=>trophyCast(row.id,row.challenge_id,row.created_at,row.published,row.snapshot))
+  return {member,casts,more:data.length>trophyPageSize}
+ }
  async board(challengeId:string,category:BoardCategory,viewer=''):Promise<CastRecord[]>{
   const {data,error}=await this.client.rpc('wl_beta_ranked_board',{challenge:challengeId,board_category:category,viewer})
   if(error)throw new StoreError('The leaderboard could not be loaded.',503)

@@ -7,9 +7,35 @@ import type {BoardCategory,Vote} from './leaderboard'
 import {isValidNewPassword,MAX_PASSWORD_LENGTH,passwordLengthMessage} from './password'
 import type {CastRecord,CastSnapshot,User} from './model'
 import {isGuestUsername,publicCasterName} from './guest'
+import {houseId} from './board-programme'
 const scrypt=promisify(scryptCallback)
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex')
 export class StoreError extends Error{constructor(message:string,public status=400){super(message)}}
+
+// A UUIDv7 stores the actual signup time in its first 48 bits. Both account stores
+// already accept UUIDs. Older v4 accounts have no recorded registration date.
+export function newMemberId(){
+ const time=Date.now().toString(16).padStart(12,'0')
+ return time.slice(0,8)+'-'+time.slice(8)+'-7'+randomUUID().slice(15)
+}
+export function trophyMember(id:string,username:string){
+ const since=id[14]==='7' ? new Date(parseInt(id.slice(0,8)+id.slice(9,13),16)).toISOString() : null
+ return {id,username,since}
+}
+export type TrophyCursor={at:string;id:string}
+export function checkTrophyCursor(cursor:TrophyCursor|undefined){
+ if(cursor && (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/.test(cursor.at) ||
+   !Number.isFinite(Date.parse(cursor.at)) || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(cursor.id)))
+  throw new StoreError('Invalid cast history page.')
+}
+export function trophyCast(id:string,challengeId:string,createdAt:string,published:boolean,snapshot:CastSnapshot){
+ const picks=snapshot.challenge.roles.flatMap((role,i)=>{
+  const actor=snapshot.actors[i]
+  return actor?[{role:role.name,actor:actor.name,image:actor.image||''}]:[]
+ })
+ return {id,challengeId,createdAt,published,title:snapshot.challenge.title,picks,pitch:snapshot.pitch||''}
+}
+export const trophyPageSize=24
 export class TesterStore{
  db:DatabaseSync
  constructor(file:string){
@@ -22,7 +48,8 @@ export class TesterStore{
   CREATE TABLE IF NOT EXISTS casts(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),challenge_id TEXT NOT NULL,snapshot TEXT NOT NULL,fingerprint TEXT NOT NULL,published INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL,UNIQUE(user_id,challenge_id,fingerprint));
   CREATE TABLE IF NOT EXISTS votes(user_id TEXT NOT NULL REFERENCES users(id),cast_id TEXT NOT NULL REFERENCES casts(id),category TEXT CHECK(category IN ('best','hear')) NOT NULL,PRIMARY KEY(user_id,cast_id,category));
   CREATE TABLE IF NOT EXISTS limits(key TEXT PRIMARY KEY,count INTEGER NOT NULL,expires INTEGER NOT NULL);
-  CREATE INDEX IF NOT EXISTS cast_challenge ON casts(challenge_id,published);`)
+  CREATE INDEX IF NOT EXISTS cast_challenge ON casts(challenge_id,published);
+  CREATE INDEX IF NOT EXISTS casts_by_member_date ON casts(user_id,created_at DESC,id DESC);`)
   this.db.exec(`CREATE TABLE IF NOT EXISTS feedback(key TEXT PRIMARY KEY,status TEXT NOT NULL,created_at TEXT NOT NULL,day TEXT NOT NULL,reserved REAL NOT NULL,model TEXT NOT NULL,result TEXT,cost REAL);`)
   this.db.exec('BEGIN IMMEDIATE')
   try {
@@ -45,7 +72,7 @@ export class TesterStore{
  async register(username:unknown,password:unknown):Promise<User>{
   if(typeof username!=='string'||! /^[A-Za-z0-9_]{3,24}$/.test(username))throw new StoreError('Use 3–24 letters, numbers or underscores for your username.')
   if(!isValidNewPassword(password))throw new StoreError(passwordLengthMessage)
-  const id=randomUUID(),salt=randomBytes(16).toString('hex'),derived=await scrypt(password,salt,64) as Buffer
+  const id=newMemberId(),salt=randomBytes(16).toString('hex'),derived=await scrypt(password,salt,64) as Buffer
   try{this.db.prepare('INSERT INTO users VALUES(?,?,?,?,?)').run(id,username,username.toLowerCase(),salt,derived.toString('hex'))}
   catch(e){if(String(e).includes('UNIQUE'))throw new StoreError('That username is already taken.',409);throw e}
   return{id,username}
@@ -68,10 +95,16 @@ export class TesterStore{
  guest(token:string|undefined):User|null{const user=this.sessionUser(token);return user&&isGuestUsername(user.username)?user:null}
  logout(token:string|undefined){if(token)this.db.prepare('DELETE FROM sessions WHERE token_hash=?').run(hash(token))}
  save(user:User,snapshot:CastSnapshot,publish:boolean){
-  const fingerprint=hash(JSON.stringify({actors:snapshot.actors.map(a=>a.id),...(snapshot.rosterRoles||snapshot.challenge.literary?{roles:snapshot.challenge.roles.map(r=>r.id)}:{}),pitch:snapshot.pitch,...(snapshot.challenge.id==='custom'?{custom:snapshot.challenge,...(snapshot.rosterRoles?{rosterRoles:snapshot.rosterRoles}:{})}: {})})),id=randomUUID()
-  this.db.prepare('INSERT INTO casts VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,challenge_id,fingerprint) DO UPDATE SET published=MAX(published,excluded.published)').run(id,user.id,snapshot.challenge.id,JSON.stringify(snapshot),fingerprint,publish?1:0,new Date().toISOString())
-  const row=this.db.prepare('SELECT id FROM casts WHERE user_id=? AND challenge_id=? AND fingerprint=?').get(user.id,snapshot.challenge.id,fingerprint)!
-  return this.cast(String(row.id),user.id)!
+  const base=castFingerprint(snapshot)
+  let fingerprint=base
+  for(;;){
+   this.db.prepare('INSERT INTO casts VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,challenge_id,fingerprint) DO UPDATE SET published=MAX(published,excluded.published)').run(randomUUID(),user.id,snapshot.challenge.id,JSON.stringify(snapshot),fingerprint,publish?1:0,new Date().toISOString())
+   const row=this.db.prepare('SELECT id FROM casts WHERE user_id=? AND challenge_id=? AND fingerprint=?').get(user.id,snapshot.challenge.id,fingerprint)!
+   const cast=this.cast(String(row.id),user.id)!
+   if(publish || !cast.published)return cast
+   const copy=this.db.prepare('SELECT fingerprint,published FROM casts WHERE user_id=? AND challenge_id=? AND fingerprint GLOB ? ORDER BY fingerprint DESC LIMIT 1').get(user.id,snapshot.challenge.id,base+'.*')
+   fingerprint=privateCopyFingerprint(base,copy && {fingerprint:String(copy.fingerprint),published:!!copy.published})
+  }
  }
  private rows(where:string,args:(string|number)[],viewer=''):CastRecord[]{
   return this.db.prepare(`SELECT c.*,u.username,
@@ -83,6 +116,18 @@ export class TesterStore{
  }
  cast(id:string,viewer=''){return this.rows('c.id=? AND (c.published=1 OR c.user_id=?)',[id,viewer],viewer)[0]||null}
  mine(user:User){return this.rows('c.user_id=? ORDER BY c.created_at DESC LIMIT 100',[user.id],user.id)}
+ trophyPage(username:string,viewerId:string,before?:TrophyCursor){
+  checkTrophyCursor(before)
+  if(!/^[a-z0-9_]{3,24}$/i.test(username))return null
+  const user=this.db.prepare('SELECT id,username FROM users WHERE username_key=? AND id<>?').get(username.toLowerCase(),houseId)
+  if(!user)return null
+  const member=trophyMember(String(user.id),String(user.username))
+  const rows=this.db.prepare(`SELECT id,challenge_id,created_at,published,snapshot FROM casts WHERE user_id=?
+   ${member.id!==viewerId?'AND published=1':''} ${before?'AND (created_at,id)<(?,?)':''}
+   ORDER BY created_at DESC,id DESC LIMIT ?`).all(member.id,...(before?[before.at,before.id]:[]),trophyPageSize+1)
+  const casts=rows.slice(0,trophyPageSize).map(r=>trophyCast(String(r.id),String(r.challenge_id),String(r.created_at),!!r.published,JSON.parse(String(r.snapshot))))
+  return {member,casts,more:rows.length>trophyPageSize}
+ }
  board(challengeId:string, category:BoardCategory, viewer=''):CastRecord[] {
   const entries=this.db.prepare(`
     WITH tallies AS (
@@ -115,6 +160,15 @@ export class TesterStore{
   return this.cast(id,user.id)
  }
  close(){this.db.close()}
+}
+export function castFingerprint(snapshot:CastSnapshot){
+ return hash(JSON.stringify({actors:snapshot.actors.map(a=>a.id),...(snapshot.rosterRoles||snapshot.challenge.literary?{roles:snapshot.challenge.roles.map(r=>r.id)}:{}),pitch:snapshot.pitch,...(snapshot.challenge.id==='custom'?{custom:snapshot.challenge,...(snapshot.rosterRoles?{rosterRoles:snapshot.rosterRoles}:{})}: {})}))
+}
+// Keep private retries idempotent, including after a previous copy enters the Throwdown.
+export function privateCopyFingerprint(base:string,latest?:{fingerprint:string;published:boolean}|null){
+ if(latest && !latest.published)return latest.fingerprint
+ const generation=latest ? Number(latest.fingerprint.slice(base.length+1))+1 : 1
+ return base+'.'+String(generation).padStart(12,'0')
 }
 let instance:TesterStore|undefined
 export function getTesterStore(){

@@ -22,3 +22,9 @@ button.actor-photo:disabled{opacity:.55;cursor:not-allowed}
 .quick-preview .actors{grid-template-columns:repeat(3,1fr)}
 .quick-preview .pool-tools{display:flex;justify-content:space-between;align-items:center;margin:15px 0;font-size:12px;gap:10px}
 @media(max-width:700px){.quick-preview .actors{grid-template-columns:repeat(2,1fr)}.quick-preview .header-right{gap:8px}.quick-preview .header-right button{padding:8px!important;font-size:10px!important}.quick-preview header{padding:18px 5%}.quick-preview .brand{font-size:20px}}
+.quick-preview .quick-finish{margin:22px 0;padding:18px 0;border-block:1px solid var(--line)}
+.quick-preview .cast-sign-in{margin:auto;padding:24px;width:min(390px,95%);border-radius:10px;background:#fff;color:#19171b}
+.quick-preview .cast-sign-in label,.quick-preview .cast-sign-in input{display:block;width:100%;margin:8px 0}
+.quick-preview .cast-sign-in input{padding:9px;border:1px solid #716878}
+.quick-preview .cast-sign-in button{margin:6px;padding:8px}
+.quick-preview .cast-sign-in::backdrop{background:#151318b5}

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import {gameRequest} from '../throwdown/client'
+import MemberSignIn from '../tester/MemberSignIn'
 import { STORAGE_KEY, decodeCast, encodeCast, validPicks, type Actor, type Picks, type QuickData, type SavedCast } from '../../lib/quick-cast/model'
 import './quick.css'
 
@@ -23,6 +25,9 @@ const comments: Record<string,string> = {
 }
 const empty = (): Picks => [null,null,null]
 export default function QuickCast({data,startInGame=false}:{data:QuickData;startInGame?:boolean}) {
+  const [memberAction,setMemberAction]=useState<'enter'|'private'|null>(null)
+  const [sending,setSending]=useState(false)
+  const [inRoom,setInRoom]=useState(false)
   const [screen,setScreen] = useState<Screen>(startInGame?'game':'home')
   const [picks,setPicks] = useState<Picks>(empty)
   const [active,setActive] = useState(0)
@@ -62,7 +67,7 @@ export default function QuickCast({data,startInGame=false}:{data:QuickData;start
   },[data.actors])
 
   function cleanUrl(){history.replaceState(null,'',location.pathname)}
-  function navigate(next:Screen){setScreen(next);setNotice('');setShareUrl('');window.scrollTo(0,0)}
+  function navigate(next:Screen){setScreen(next);setInRoom(false);setNotice('');setShareUrl('');window.scrollTo(0,0)}
   function storeDraft(next:Picks){setPicks(next);try{localStorage.setItem(STORAGE_KEY+':draft',JSON.stringify(next))}catch{setNotice('This browser could not save your draft. Copy a cast link when you finish.')}}
   function selectRole(index:number){setActive(index);setQuery('');setShowAll(false)}
   function start(fromDemo=false,fresh=false){
@@ -76,6 +81,15 @@ export default function QuickCast({data,startInGame=false}:{data:QuickData;start
     const next=[...picks] as Picks;next[active]=id;storeDraft(next);setShowComment(false);setNotice('')
   }
   function nextRole(){if(complete){setShared(false);navigate('result')}else{selectRole(picks.findIndex(p=>!p));heading.current?.focus();window.scrollTo(0,0)}}
+  async function finishMember(action:'enter'|'private'){
+    if(!complete||sending)return
+    setSending(true);setNotice('')
+    try{
+      await gameRequest('save',{challengeId:'breaking-bad-three-v1',picks,roleIds:['r1','r2','r3'],pitch:'',publish:action==='enter',throwdown:action==='enter'})
+      setInRoom(true);setNotice(action==='enter'?'Your cast is in the Throwdown.':'Saved privately to your Trophy Room.')
+    }catch(e){const error=e as Error&{status:number};if(error.status===401)setMemberAction(action);else setNotice(error.message)}
+    finally{setSending(false)}
+  }
   function saveCast(){
     if(!complete)return
     if(saved.some(s=>encodeCast(s.picks)===encodeCast(picks))){setNotice('This cast is already saved on this device.');return}
@@ -127,12 +141,16 @@ export default function QuickCast({data,startInGame=false}:{data:QuickData;start
       <div className="game-bottom"><p><span className="selected-status">{complete?'Your cast is ready.':`${3-count} ${count===2?'role':'roles'} to go.`}</span>{actor(picks[active])?`${actor(picks[active])!.name} selected.`:'Select an actor to continue.'}</p><button className="primary" disabled={!picks[active]||!ready} onClick={nextRole}>{complete?'See my cast':`Next: ${data.roles[picks.findIndex(p=>!p)].name.split(' ')[0]}`} →</button></div>
     </section>}
     {screen==='result'&&complete&&<section className="results"><button className="back" onClick={edit}>← Change actors</button><div className="eyebrow"><span className="dot"/>{shared?'Shared cast':'3 of 3 roles cast'}</div><h1>{shared?'A Breaking Bad recast':'Your Breaking Bad cast'}</h1><p className="results-intro">Review the choices, change an actor, or copy a link to this cast.</p><div className="cast-poster"><div className="poster-title"><div><h2>{data.title}.</h2><small>{shared?'Shared recast':'Your recast'} · WilderLeague</small></div><span className="tag">SNL alumni only</span></div><div className="final-cast">{data.roles.map((r,i)=><div className="final-person" key={r.name}>{portrait(actor(picks[i]),`as ${r.name}`)}</div>)}</div></div>
-      <div className="result-actions"><button className="primary" onClick={share}>Copy cast link ↗</button><button className="secondary" onClick={saveCast}>Save on this device</button><button className="secondary" onClick={edit}>Change my picks</button><button className="secondary" onClick={()=>setShowComment(!showComment)}>{showComment?'Hide sample comment':'Read the sample AI comment'}</button>{shared&&<button className="secondary" onClick={()=>start(false,true)}>Make my own cast</button>}</div>{note}
+      {!shared&&<section className="quick-finish"><h2>Nice cast. Want to throw it down?</h2><div className="result-actions">
+        <button className="primary" disabled={sending} onClick={()=>finishMember('enter')}>Throw it down</button><button className="secondary" disabled={sending} onClick={()=>finishMember('private')}>Keep it private</button>
+        {inRoom&&<Link href="/trophy-room">Open your Trophy Room</Link>}</div></section>}
+      <div className="result-actions"><button className="secondary" onClick={share}>Copy cast link ↗</button><button className="secondary" onClick={saveCast}>Save on this device</button><button className="secondary" onClick={edit}>Change my picks</button><button className="secondary" onClick={()=>setShowComment(!showComment)}>{showComment?'Hide sample comment':'Read the sample AI comment'}</button>{shared&&<button className="secondary" onClick={()=>start(false,true)}>Make my own cast</button>}</div>{note}
       {showComment&&<section className="verdict"><div className="verdict-head"><div><div className="eyebrow">AI</div><h3>Sample casting comment</h3></div></div><p>{comments[actor(picks[0])!.name]||`${actor(picks[0])!.name} would give Walter a different presence from Bryan Cranston. The performance would need to show his gradual shift from insecurity to control.`}</p><small>This is prewritten demo text, not an AI assessment of your cast.</small></section>}
-      <p className="result-note">Saved casts stay in this browser. Share links carry the three actor choices and don’t need an account. Comments are optional; this preview makes no AI calls.</p>
+      <p className="result-note">Save on this device keeps a browser copy. A cast link shares all three picks without an account.</p>
       {shareUrl&&<div className="share-box"><label htmlFor="cast-link">Your cast link</label><input id="cast-link" value={shareUrl} readOnly onFocus={e=>e.currentTarget.select()}/><p>{typeof location!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)?'This local preview link works on this computer. An externally hosted preview is needed to send it to friends.':'Anyone with this link can view the cast and make their own.'}</p></div>}
     </section>}
     {screen==='saved'&&<section className="results"><button className="back" onClick={()=>navigate('home')}>← Home</button><h1>Saved casts</h1><p className="results-intro">Saved in this browser on this device. Copy a cast link to keep a separate copy.</p>{!saved.length?<div className="empty"><p>No saved casts yet.</p><button className="primary" onClick={()=>start()}>Cast three roles →</button></div>:<div className="saved-list">{saved.map(item=><article className="saved-row" key={item.id}><h2>{data.title}</h2><p>{item.picks.map(id=>actor(id)?.name).join(' · ')}</p><p>Saved {new Date(item.savedAt).toLocaleDateString()}</p><button className="primary small" onClick={()=>showSaved(item)}>Open cast →</button></article>)}</div>}</section>}
+    {memberAction&&<MemberSignIn title="Sign in to save your cast" close={()=>setMemberAction(null)} done={()=>{const intent=memberAction;setMemberAction(null);void finishMember(intent)}}/>}
     </main><footer><Link href="/" className="brand">wilder<span>league</span><i>✳</i></Link><p>A film and TV casting game.</p><span>Separate project preview · Live site unchanged</span></footer>
   </div>
 }
