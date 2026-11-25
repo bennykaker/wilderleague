@@ -23,7 +23,12 @@ const blackCharacterPicks: Record<string, Record<string, string[]>> = {
     'Geordi La Forge': ['John Boyega', 'Daniel Kaluuya', 'Donald Glover'],
   },
   'The West Wing': {'Charlie Young': ['Tyler James Williams', 'Justice Smith', 'Caleb McLaughlin']},
-  'The Matrix': {Morpheus: ['Denzel Washington', 'Idris Elba', 'Mahershala Ali']},
+  'The Matrix': {
+    Morpheus: ['Denzel Washington', 'Idris Elba', 'Mahershala Ali'],
+    Oracle: ['Alfre Woodard', 'Viola Davis', 'Regina King'],
+    Tank: ['Anthony Mackie', 'John Boyega', 'Winston Duke'],
+    Dozer: ['Winston Duke', 'Brian Tyree Henry', 'Mike Colter'],
+  },
   'Pulp Fiction': {
     'Jules Winnfield': ['Sterling K. Brown', 'Giancarlo Esposito', 'David Oyelowo'],
     'Marsellus Wallace': ['Winston Duke', 'Idris Elba', 'Delroy Lindo'],

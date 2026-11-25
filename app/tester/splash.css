@@ -235,3 +235,5 @@ body:has(.tester), body:has(.splash-boot) { margin:0; background:#09090b; }
   margin:0; padding:clamp(16px, 2vw, 26px); min-width:0;
 }
 .tester .weekly-casting-choices h2 { font-size:clamp(28px, 3vw, 40px); }
+
+.tester .cast-discovery { gap:8px 20px; }
