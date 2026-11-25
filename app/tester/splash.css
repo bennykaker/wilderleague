@@ -17,12 +17,12 @@ body:has(.tester), body:has(.splash-boot) { margin:0; background:#09090b; }
 }
 .welcome-story { position:relative; min-width:0; }
 .tester .welcome-story h1 {
-  margin:0; font:normal clamp(54px,6.5vw,90px)/.98 Georgia,'Times New Roman',serif;
-  letter-spacing:-.065em; color:#fff9ee;
+  margin:0; font:normal clamp(2rem,1.5rem + 1.6vw,2.75rem)/1.1 Georgia,'Times New Roman',serif;
+  letter-spacing:-.035em; color:inherit;
 }
 .welcome-story h1 span {
-  display:block; margin-bottom:7px; font:italic 24px/1.2 Georgia,serif;
-  letter-spacing:-.025em; color:#d3b9fc;
+  display:block; margin-bottom:4px; font:italic 1.125rem/1.25 Georgia,serif;
+  letter-spacing:-.025em; color:#654477;
 }
 .tester .welcome-jump {
   padding:3px 0; color:#dfcaff;
@@ -126,8 +126,6 @@ body:has(.tester), body:has(.splash-boot) { margin:0; background:#09090b; }
 
 }
 @media(max-width:550px) {
-  .tester .welcome-story h1 { font-size:clamp(47px,12vw,64px); }
-  .welcome-story h1 span { font-size:21px; }
   .tester .welcome-copy p { font-size:17px; }
   .welcome-portraits { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 8px; }
   .welcome-portraits figure { display:flex; align-items:center; gap:7px; }

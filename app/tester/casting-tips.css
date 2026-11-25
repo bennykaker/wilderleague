@@ -13,8 +13,7 @@
 }
 .welcome-balloon::before { background:#b997e6; transform:translate(3px,4px); }
 .welcome-balloon::after { background:var(--paper); margin-left:-1px; }
-.tester .welcome-balloon h1 { color:#201529; font-size:clamp(46px,5.8vw,80px); }
-.tester .welcome-balloon h1 span,.tester .welcome-balloon .welcome-jump { color:#654477; }
+.tester .welcome-balloon .welcome-jump { color:#654477; }
 .welcome-jumps { display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:16px; }
 .tester .welcome-balloon .welcome-lede { color:#2c2032; }
 .tester .welcome-balloon .welcome-copy p { color:#362b39; }
@@ -94,7 +93,6 @@
 }
 @media (max-width:550px) {
   .tester .primary-formats { width:100%; }
-  .tester .welcome-balloon h1 { font-size:clamp(38px,10.7vw,54px); }
   .tester .casting-navigation { flex-wrap:wrap; }
   .tester .casting-tip { max-width:min(278px,calc(100vw - 24px)); }
 }
