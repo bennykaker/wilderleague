@@ -1,6 +1,6 @@
 'use client'
 import {useState} from 'react'
-import ActorPortrait from './ActorPortrait'
+import ExampleCastMember from './ExampleCastMember'
 import {lorreMadMen} from '../../lib/tester/challenges'
 
 type Pick = {actor:string; role:string; photo:string; credit?:string}
@@ -58,10 +58,8 @@ const examples:Example[] = [
 
 function CastLineup({picks}:{picks:Pick[]}) {
   return <ul className="example-lineup">
-    {picks.map(pick=><li key={pick.role}>
-      <ActorPortrait name={pick.actor} src={'/actor-portraits/'+pick.photo+'.webp'} className="example-photo"/>
-      <div><strong>{pick.actor}</strong><span>as {pick.role}</span>{pick.credit && <small>{pick.credit}</small>}</div>
-    </li>)}
+    {picks.map(pick=><ExampleCastMember key={pick.role} actor={pick.actor} role={pick.role}
+      image={'/actor-portraits/'+pick.photo+'.webp'} credit={pick.credit}/>)}
   </ul>
 }
 

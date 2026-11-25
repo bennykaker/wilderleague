@@ -1,5 +1,6 @@
 import WeeklyCastingActions from './WeeklyCastingActions'
 import WeeklyCastingExplainer from './WeeklyCastingExplainer'
+import HouseRulesDemo from './HouseRulesDemo'
 import {featuredBoards,programmeRoster,weeklyReboot} from '../../lib/tester/board-programme'
 
 export default function WeeklyReboot(){
@@ -11,7 +12,10 @@ export default function WeeklyReboot(){
     brief:'Who would you cast as '+roles.slice(0,3).map(r=>r.name).join(', ').replace(/, ([^,]+)$/,' and $1')+'?',
   }
   return <>
-    <WeeklyCastingExplainer/>
+    <div className="weekly-intro">
+      <WeeklyCastingExplainer/>
+      <HouseRulesDemo id={house.id}/>
+    </div>
     <div className="weekly-casting-choices">
       {[reboot,house,book].map(board=>
         <section key={board.id} className="weekly-reboot" aria-label={board.label}>
