@@ -1,11 +1,25 @@
+import originalPhotos from '../../data/actor-portraits/originals.json'
 import {imageSize} from 'image-size'
 import type {CastSnapshot} from './model'
 export {analysisPack} from './analysis-pack'
 
 const xml=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]!))
 function lines(text:string,width=30){const out:string[]=[];let line='';for(const word of text.split(/\s+/).flatMap(word=>word.match(new RegExp('.{1,'+width+'}','g'))||[])){if((line+' '+word).trim().length>width&&line){out.push(line);line=word}else line=(line+' '+word).trim()}if(line)out.push(line);return out}
-async function photo(url:string){
+type PortraitGroups=Map<number,Promise<Record<string,string>>>
+async function photo(url:string,groups:PortraitGroups){
  try{const u=new URL(url);if(u.protocol!=='https:'||u.hostname!=='image.tmdb.org'||!/^\/t\/p\/[^/]+\/[a-zA-Z0-9_.-]+$/.test(u.pathname))return ''
+ if(process.env.WL_CLOUDFLARE==='1'){
+   const key=u.pathname.split('/').pop()!,shard=key.charCodeAt(0)%32
+   let group=groups.get(shard)
+   if(!group){
+     const {workerBindings}=await import('./worker-bindings')
+     const response:Promise<Response>=workerBindings().ASSETS!.fetch('https://assets.local/cast-poster-portraits/'+shard+'.json')
+     group=response.then(res=>res.ok?res.json() as Promise<Record<string,string>>:{}).catch(()=>({}))
+     groups.set(shard,group)
+   }
+   const bytes=(await group)[key]
+   if(bytes)return 'data:image/jpeg;base64,'+bytes
+ }
  u.pathname=u.pathname.replace(/^\/t\/p\/(?:original|w\d+)\//,'/t/p/w342/')
  const response=await fetch(u,{redirect:'error',signal:AbortSignal.timeout(7000)});if(!response.ok)return ''
  const bytes=Buffer.from(await response.arrayBuffer());if(bytes.length>5_000_000)return ''
@@ -55,8 +69,10 @@ export function castPosterSvg(s:CastSnapshot,portraits:{original:string;pick:str
   (columns>1?'':text(hasOriginal?700:400,header+15,'MY CAST',19,'#dfc6f4'))+credits+text(44,height-28,'wilderleague.com',22,'#dfc6f4')+'</svg>'
 }
 export async function castImage(s:CastSnapshot){
+ const groups:PortraitGroups=new Map()
+ const originals:Record<string,string>=originalPhotos
  const portraits=s.actors.length<=12?await Promise.all(s.actors.map(async (a,i)=>{
-   const [original,pick]=await Promise.all([photo(s.challenge.roles[i].originalImage||''),photo(a.image)])
+   const [original,pick]=await Promise.all([photo(s.challenge.roles[i].originalImage||originals[s.challenge.roles[i].originalActor]||'',groups),photo(a.image,groups)])
    return {original,pick}
  })):[]
  return renderCastPng(castPosterSvg(s,portraits))

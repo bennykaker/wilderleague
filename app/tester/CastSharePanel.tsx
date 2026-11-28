@@ -3,12 +3,12 @@ import {useEffect,useRef,useState,type ReactNode} from 'react'
 import './cast-share.css'
 
 export const voteInvitation="Do you want the public to vote on your cast? Possibly join the leaderboard? Or keep it private in your own trophy room"
-type Props={title:string;payload:Record<string,unknown>;enabled:boolean;publicUrl?:string;children?:ReactNode}
-export default function CastSharePanel({title,payload,enabled,publicUrl,children}:Props){
+type Props={title:string;enabled:boolean;publicUrl?:string;children?:ReactNode}&({payload:Record<string,unknown>;imageUrl?:never}|{imageUrl:string;payload?:never})
+export default function CastSharePanel({title,payload,imageUrl,enabled,publicUrl,children}:Props){
   const [status,setStatus]=useState(''),[busy,setBusy]=useState(false)
   const [native,setNative]=useState(false),[copyable,setCopyable]=useState(false)
   const [showSocial,setShowSocial]=useState(false)
-  const key=JSON.stringify(payload)
+  const key=imageUrl??JSON.stringify(payload)
   const image=useRef<{key:string;file:Promise<File>}|null>(null)
   useEffect(()=>{
     setNative(typeof navigator.canShare==='function'&&navigator.canShare({files:[new File([''],'cast.png',{type:'image/png'})]}))
@@ -17,7 +17,7 @@ export default function CastSharePanel({title,payload,enabled,publicUrl,children
   useEffect(()=>{setStatus('')},[key])
   function file(){
     if(image.current?.key===key)return image.current.file
-    const pending=fetch('/api/preview/export-image',{method:'POST',headers:{'Content-Type':'application/json'},body:key}).then(async response=>{
+    const pending=fetch(imageUrl??'/api/preview/export-image',imageUrl?undefined:{method:'POST',headers:{'Content-Type':'application/json'},body:key}).then(async response=>{
       if(!response.ok)throw Error((await response.json()).error||'Could not make the cast image.')
       return new File([await response.blob()],(title.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'wilder-league')+'-cast.png',{type:'image/png'})
     })
