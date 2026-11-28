@@ -133,20 +133,15 @@ export class TesterStore{
     WITH tallies AS (
       SELECT c.id, c.created_at, COUNT(v.user_id) FILTER (WHERE v.direction=1) AS up,
              COUNT(v.user_id) FILTER (WHERE v.direction=-1) AS down,
-             COALESCE(MAX(v.direction) FILTER (WHERE v.user_id=?),0) AS mine,
-             json_extract(f.result,?) AS ai
+             COALESCE(MAX(v.direction) FILTER (WHERE v.user_id=?),0) AS mine
       FROM casts c
       LEFT JOIN votes v ON v.cast_id=c.id AND v.category=?
-      LEFT JOIN feedback f ON f.key='board-v1:'||c.id AND f.status='ready'
       WHERE c.challenge_id=? AND c.published=1 GROUP BY c.id
     )
-    SELECT *,CASE WHEN up+down>20 THEN (ai+100.0*up/(up+down))/2 ELSE ai END AS score FROM tallies
-    ORDER BY score DESC NULLS LAST, CASE WHEN ai IS NULL THEN up-down END DESC, created_at,id
-    LIMIT 50
-  `).all(viewer,'$.'+category,category,challengeId)
+    SELECT * FROM tallies ORDER BY up-down DESC, created_at,id LIMIT 50
+  `).all(viewer,category,challengeId)
   return entries.map(row=>({...this.cast(String(row.id),viewer)!,rating:{
-    up:Number(row.up),down:Number(row.down),mine:Number(row.mine) as Vote,
-    ai:row.ai===null?null:Number(row.ai),score:row.score===null?null:Number(row.score)
+    up:Number(row.up),down:Number(row.down),mine:Number(row.mine) as Vote
   }}))
  }
  publish(user:User,id:string){const r=this.db.prepare('UPDATE casts SET published=1 WHERE id=? AND user_id=?').run(id,user.id);if(!r.changes)throw new StoreError('Cast not found.',404);return this.cast(id,user.id)}
@@ -157,7 +152,11 @@ export class TesterStore{
   if(direction)this.db.prepare(`INSERT INTO votes(user_id,cast_id,category,direction) VALUES(?,?,?,?)
     ON CONFLICT(user_id,cast_id,category) DO UPDATE SET direction=excluded.direction`).run(user.id,id,category,direction)
   else this.db.prepare('DELETE FROM votes WHERE user_id=? AND cast_id=? AND category=?').run(user.id,id,category)
-  return this.cast(id,user.id)
+  return {...this.cast(id,user.id)!,rating:this.voteTally(id,category,user.id)}
+ }
+ voteTally(id:string,category:BoardCategory,viewer=''){
+  const tally=this.db.prepare('SELECT COUNT(*) FILTER (WHERE direction=1) AS up, COUNT(*) FILTER (WHERE direction=-1) AS down, COALESCE(MAX(direction) FILTER (WHERE user_id=?),0) AS mine FROM votes WHERE cast_id=? AND category=?').get(viewer,id,category)!
+  return {up:Number(tally.up),down:Number(tally.down),mine:Number(tally.mine) as Vote}
  }
  close(){this.db.close()}
 }

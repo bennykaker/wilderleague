@@ -1,7 +1,8 @@
 'use client'
+import type {User} from '../../lib/tester/model'
 import {useEffect,useRef,useState} from 'react'
 
-export default function MemberSignIn({done,close,title}:{done:()=>void;close:()=>void;title:string}){
+export default function MemberSignIn({done,close,title}:{done:(user:User)=>void;close:()=>void;title:string}){
   const dialog=useRef<HTMLDialogElement>(null)
   const [register,setRegister]=useState(false),[message,setMessage]=useState(''),[busy,setBusy]=useState(false)
   useEffect(()=>{const node=dialog.current;node?.showModal();return()=>node?.close()},[])
@@ -13,7 +14,7 @@ export default function MemberSignIn({done,close,title}:{done:()=>void;close:()=
         const res=await fetch('/api/preview/'+(register?'register':'login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(values))})
         const result=await res.json()
         if(!res.ok)throw Error(result.error||'Unable to sign in.')
-        done()
+        done(result.user)
       }catch(err){setMessage(err instanceof Error?err.message:'Unable to sign in.')}finally{setBusy(false)}
     }}>
       <h2 id="tc-auth-title">{register?'Create an account':title}</h2>

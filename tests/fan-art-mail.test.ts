@@ -24,10 +24,15 @@ test('both public art forms send one fixed thank-you after the review email is a
   globalThis.fetch=deliver
   const req=(form:FormData)=>new Request('https://test.invalid/api',{method:'POST',headers:{origin:'https://test.invalid'},body:form})
   const form=new FormData()
-  for(const [key,value] of Object.entries({kind:'art',slug:'guards-guards',name:'An artist',credit:'An artist',title:'Guards! Guards!',character:'Vimes',email:art.email,message:art.reviewText,consent:'yes'}))form.set(key,value)
+  for(const [key,value] of Object.entries({kind:'art',slug:'book-terry-pratchett-guards-guards',name:'An artist',credit:'An artist',title:'Guards! Guards!',character:'Vimes',email:art.email,message:art.reviewText,consent:'yes'}))form.set(key,value)
   form.set('file',new Blob([image],{type:'image/png'}),'vimes.png')
   const store={limit:async()=>{}} as unknown as HostedStore
-  const roster=async()=>({title:'Guards! Guards!',roles:[]} as unknown as Challenge)
+  const roster=async()=>({title:'Guards! Guards!',libraryType:'book',roles:[]} as unknown as Challenge)
+  for(const libraryType of ['tv','film','movie']){
+    const screenRoster=async()=>({...await roster(),libraryType})
+    await assert.rejects(receiveContribution(req(form),store,screenRoster,deliver),/Fan art is available for books and universes/)
+  }
+  assert.equal(mail.length,0)
   for(const submit of [()=>receiveContribution(req(form),store,roster,deliver),async()=>(await POST(req(form))).json()]){
     mail.length=0
     for(let i=0;i<2;i++)assert.deepEqual(await submit(),{ok:true,receiptSent:true})

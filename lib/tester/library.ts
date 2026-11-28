@@ -1,6 +1,7 @@
 import {createServiceClient} from '../supabase/service'
 import type {LibraryTitle,Challenge,TesterRole} from './model'
 import {literaryChallenge,mergeLibrary} from './books'
+import {programmeRoster} from './board-programme'
 import {unstable_cache} from 'next/cache'
 export type {LibraryTitle} from './model'
 export const featuredSpecs=[
@@ -28,9 +29,20 @@ export async function fetchLibraryChallenge(slug:string,roleLimit=30):Promise<Ch
  const literary=literaryChallenge(slug)
  if(literary)return literary
  const db=createServiceClient()
- const [title,roles]=await Promise.all([db.from('titles').select('slug,title,type,year').eq('slug',slug).single(),db.from('roles').select('role_name,original_actor,original_actor_image,role_description,display_order').eq('title_slug',slug).order('display_order')])
+ const [title,roles]=await Promise.all([db.from('titles').select('slug,title,type,year').eq('slug',slug).single(),db.from('roles').select('role_name,original_actor,original_actor_image,role_description,display_order,tier').eq('title_slug',slug).order('display_order')])
  if(title.error||roles.error||!roles.data?.length)throw new Error('This title has no casting roles yet. Use “Add your own title” to enter them.')
- const mapped:TesterRole[]=roles.data.slice(0,roleLimit).map((r,i)=>({id:'r'+(i+1),name:r.role_name,originalActor:r.original_actor||'',originalImage:r.original_actor_image||'',description:r.role_description||''}))
- return{id:'free:'+slug,title:title.data.title,libraryType:title.data.type,season:(title.data.type==='book'?'Book · catalogue characters':'Catalogue ensemble')+(roles.data.length>roleLimit?' · first '+roleLimit+' roles':''),rule:'Reboot casting with living actors today. All genders welcome for every role. Use each actor once.',pool:'all',source:'',roles:mapped}
+ const screen=['tv','film','movie'].includes(title.data.type)
+ const seen=new Set<string>()
+ const mapped:TesterRole[]=roles.data.flatMap((r,i)=>{
+   if(screen&&!['first_lead','second_lead','third_lead','lead','main','principal','1'].includes(String(r.tier).toLowerCase()))return []
+   const name=r.role_name.trim().toLowerCase()
+   if(!name||seen.has(name))return []
+   seen.add(name)
+   // Keep original role IDs for old drafts and casts even when a supporting role is skipped.
+   return [{id:'r'+(i+1),name:r.role_name,originalActor:r.original_actor||'',originalImage:r.original_actor_image||'',description:r.role_description||''}]
+ })
+ const roster=mapped.length?mapped:(screen?programmeRoster('stunt:'+slug)?.roles:undefined)
+ if(!roster?.length)throw new Error('This title has no main roles listed yet.')
+ return{id:'free:'+slug,title:title.data.title,libraryType:title.data.type,season:screen?'Main cast':title.data.type==='book'?'Book · catalogue characters':'Catalogue ensemble',rule:'Reboot casting with living actors today. All genders welcome for every role. Use each actor once.',pool:'all',source:'',roles:roster.slice(0,roleLimit)}
 }
 export {customChallenge,withChallenge} from './library-client'

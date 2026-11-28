@@ -8,6 +8,10 @@ export type CastInput={challengeId:string;picks:string[];pitch:string;publish:bo
 export type CastSnapshot={challenge:Challenge;actors:TesterActor[];pitch:string;rosterRoles?:TesterRole[]}
 export type User={id:string;username:string}
 export type CastRecord={scores?:{best:number;hear:number}|null;rating?:BoardRating;id:string;ownerId:string;username:string;challengeId:string;snapshot:CastSnapshot;published:boolean;createdAt:string;best:number;hear:number;myBest:boolean;myHear:boolean}
+export function acceptsRosterArt(challenge:Challenge) {
+ const kind=challenge.literary?.kind??challenge.libraryType
+ return kind==='book'||kind==='universe'
+}
 export function isBritish(value:string){return value.split(/[,;/|]/).some(s=>/^(british|united kingdom|uk|u\.k\.|england|english|scotland|scottish|wales|welsh|northern ireland|northern irish)$/i.test(s.trim()))}
 export function validateCast(body:unknown,catalogue:Catalogue):CastInput{
  if(!body||typeof body!=='object')throw new Error('Invalid cast.')

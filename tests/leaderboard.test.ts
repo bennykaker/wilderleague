@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {TesterStore} from '../lib/tester/store'
+import {projectVote} from '../lib/tester/leaderboard'
 import {scoreBoardCast} from '../lib/tester/board-judge'
 import type {CastSnapshot} from '../lib/tester/model'
 
@@ -18,50 +19,18 @@ function setup() {
   const owner=account('owner')
   return {store,account,owner,cast:store.save(owner,snapshot,true)}
 }
-test('approval takes half the score at 21 unique votes in the same category',async()=>{
+test('optimistic counts match stored votes when switching, repeating and clearing',()=>{
   const {store,account,cast}=setup()
-  try {
-    const judge=async()=>({scores:{best:80,hear:65},cost:0.001})
-    await scoreBoardCast(store,cast,judge)
-    const voters=Array.from({length:21},(_,i)=>account('voter'+i))
-    const rating=()=>store.board('featured','best',voters[20].id)[0].rating!
-    for(const voter of voters.slice(0,20)) store.vote(voter,cast.id,'best',1)
-    store.vote(voters[0],cast.id,'hear',-1)
-    assert.equal(rating().score,80)
-    store.vote(voters[20],cast.id,'best',-1)
-    store.vote(voters[20],cast.id,'best',-1)
-    assert.deepEqual(rating(),{up:20,down:1,mine:-1,ai:80,score:(80+100*20/21)/2})
-    store.vote(voters[20],cast.id,'best',1)
-    assert.equal(rating().score,90)
-    store.vote(voters[20],cast.id,'best',0)
-    assert.equal(rating().score,80)
-    assert.equal(rating().up,20)
-    assert.equal(store.board('featured','hear')[0].rating!.score,65)
-  } finally {store.close()}
-})
-
-test('a saved score is reused across concurrent submissions and both boards',async()=>{
-  const {store,cast}=setup()
-  try {
-    let calls=0
-    const judge=async()=>{calls++;return {scores:{best:50,hear:90},cost:0.001}}
-    await Promise.all([scoreBoardCast(store,cast,judge),scoreBoardCast(store,cast,judge)])
-    assert.equal(await scoreBoardCast(store,cast,judge),'ready')
-    assert.equal(calls,1)
-    assert.equal(store.board('featured','hear')[0].rating!.score,90)
-  }finally{store.close()}
-})
-
-test('an unavailable or malformed baseline leaves voting open and does not fabricate a score',async()=>{
-  const {store,account,cast}=setup()
-  try {
-    let calls=0
-    const judge=async()=>{calls++;return {scores:{best:-1,hear:40},cost:0.001}}
-    assert.equal(await scoreBoardCast(store,cast,judge),'failed')
-    assert.equal(await scoreBoardCast(store,cast,judge),'failed')
-    assert.equal(calls,1)
-    store.vote(account('reader'),cast.id,'best',-1)
-    assert.deepEqual(store.board('featured','best')[0].rating,{up:0,down:1,mine:0,ai:null,score:null})
+  try{
+    const voter=account('reader')
+    store.vote(account('earlier'),cast.id,'best',1)
+    let tally=store.board('featured','best',voter.id)[0].rating!
+    for(const direction of [1,-1,-1,0,0,1] as const){
+      const expected=projectVote(tally,direction)
+      tally=store.vote(voter,cast.id,'best',direction).rating
+      assert.deepEqual(tally,expected)
+    }
+    assert.deepEqual(store.board('featured','hear',voter.id)[0].rating,{up:0,down:0,mine:0})
   }finally{store.close()}
 })
 
@@ -76,12 +45,15 @@ test('scoring honors the existing shared daily feedback budget',async()=>{
 })
 
 test('both category boards rank all eligible casts before showing their top 50',async()=>{
-  const {store,owner,cast}=setup()
+  const {store,owner,account,cast}=setup()
   try {
     for(let i=0;i<51;i++) store.save(owner,{...snapshot,pitch:'Version '+i},true)
     const late=store.save(owner,{...snapshot,pitch:'Latest'},true)
-    await scoreBoardCast(store,cast,async()=>({scores:{best:20,hear:95},cost:0}))
+    await scoreBoardCast(store,cast,async()=>({scores:{best:95,hear:20},cost:0}))
     await scoreBoardCast(store,late,async()=>({scores:{best:95,hear:20},cost:0}))
+    const one=account('one'),two=account('two'),three=account('three')
+    store.vote(one,late.id,'best',1);store.vote(two,late.id,'best',1);store.vote(three,cast.id,'best',1)
+    store.vote(one,cast.id,'hear',1);store.vote(two,cast.id,'hear',1);store.vote(three,late.id,'hear',1)
     const best=store.board('featured','best')
     assert.equal(best.length,50)
     assert.deepEqual(best.slice(0,2).map(row=>row.id),[late.id,cast.id])

@@ -12,7 +12,8 @@ import {CastingRoleCard,RoleDropBoard} from './RoleDropBoard'
 import ActorAnalysisDialog from './ActorAnalysis'
 import CastingLibrary, {type PickerControls} from './CastingLibrary'
 import RosterContribution from './RosterContribution'
-import TakeCastToAI from './TakeCastToAI'
+import CastSharePanel,{voteInvitation} from './CastSharePanel'
+import MemberSignIn from './MemberSignIn'
 import Landing from './Landing'
 import {literaryChallenge,literaryTitles} from '../../lib/tester/books'
 import {shuffleSuggestions,suggestForRole,type RoleShortlists} from '../../lib/tester/suggestions'
@@ -44,16 +45,12 @@ type RoomProps = {
 export default function TesterApp({data:initialData,publicMode=false,initialMode,initialTitle,picker,preferBundledPhotos=false,partialCatalogue,directoryFailed,retryDirectory,retryFeatures,onTutorial,onRoomChange}:RoomProps){
  const needsFullJourney=useRef(partialCatalogue)
  const pendingPicks=useRef<string[]>([])
- const castActions=useRef<HTMLDivElement>(null)
  const sharedLinkField=useRef<HTMLInputElement>(null)
  const [siteOrigin,setSiteOrigin]=useState('')
- const [nativeSharing,setNativeSharing]=useState(false)
  const [publishing,setPublishing]=useState(false)
  const [shareNotice,setShareNotice]=useState('')
- const [finishIntent,setFinishIntent]=useState<'enter'|'private'|null>(null)
- const [finishResult,setFinishResult]=useState<{id:string;entered:boolean}|null>(null)
- const [ratingStatus,setRatingStatus]=useState('')
- useEffect(()=>{setSiteOrigin(location.origin);setNativeSharing(typeof navigator.share==='function')},[])
+ const [finishIntent,setFinishIntent]=useState<'private'|null>(null)
+ useEffect(()=>{setSiteOrigin(location.origin)},[])
  const [aiIdeas,setAiIdeas]=useState<{key:string;interpretation:string;matches:{id:string;reason:string}[]}|null>(null)
  const [aiBusy,setAiBusy]=useState(false)
  const [aiError,setAiError]=useState<{key:string;message:string;offerLogin:boolean}|null>(null)
@@ -78,9 +75,7 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
  const [user,setUser]=useState<User|null>(null),[view,setView]=useState<'home'|'cast'|'board'|'mine'|'result'>('home'),[challengeId,setChallengeId]=useState(data.challenges[0].id),[picks,setPicks]=useState<string[]>([]),[pitch,setPitch]=useState(''),[role,setRole]=useState(0),[search,setSearch]=useState(''),[limit,setLimit]=useState(24),[records,setRecords]=useState<CastRecord[]>([]),[category,setCategory]=useState<'best'|'hear'>('best'),[saved,setSaved]=useState<CastRecord|null>(null),[auth,setAuth]=useState(false),[register,setRegister]=useState(false),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[ready,setReady]=useState(false)
  useEffect(()=>{if(!auth)return;const previous=document.activeElement as HTMLElement|null;const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape'){setFinishIntent(null);setResumeSearch(null);setAuth(false)}if(e.key==='Tab'){const controls=Array.from(document.querySelectorAll<HTMLElement>('.tester .modal button:not(:disabled), .tester .modal input'));const first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}}};document.addEventListener('keydown',onKey);return()=>{document.removeEventListener('keydown',onKey);previous?.focus()}},[auth])
  const challenge=data.challenges.find(c=>c.id===challengeId)!,actors=useMemo(()=>new Map(data.actors.map(a=>[a.id,a])),[data]),complete=picks.length===challenge.roles.length&&picks.every(Boolean),filledRoles=challenge.roles.filter((_,i)=>picks[i]),canSave=filledRoles.length>0,payload={challengeId,picks:picks.filter(Boolean),roleIds:filledRoles.map(r=>r.id),pitch,publish:false,...(challengeId==='custom'?{custom:{title:challenge.title,kind:challenge.season.split(' ')[1],roles:challenge.roles.map(r=>r.name)}}:{})}
- const exportActors=picks.filter(Boolean).map(id=>actors.get(id))
- const exportSnapshot=canSave&&exportActors.every((actor):actor is TesterActor=>Boolean(actor))?{challenge:{...challenge,roles:filledRoles},actors:exportActors,pitch:pitch.trim(),...(!complete?{rosterRoles:challenge.roles}:{})}:null
- const sharedLink=saved?.published&&siteOrigin?`${siteOrigin}/tester?cast=${saved.id}`:''
+ const sharedLink=saved?.published&&siteOrigin?`${siteOrigin}/cast/${saved.id}`:''
  const currentCastKey=useRef('')
  currentCastKey.current=JSON.stringify(payload)
  const actorsByName=useMemo(()=>new Map(data.actors.map(a=>[actorNameKey(a.name),a])),[data.actors])
@@ -162,7 +157,23 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
   else if(initialData.challenges.some(c=>c.id===boardId))start(boardId)
  }
  const [boardRevision,setBoardRevision]=useState(0)
- useEffect(()=>{if(view!=='board'&&view!=='mine')return;let active=true;setListState('loading');setRecords([]);api(view==='mine'?'mine':`board?challenge=${encodeURIComponent(boardId)}&category=${category}`).then(d=>{if(active){setRecords(d.casts);setListState('ready')}}).catch(e=>{if(active){setNotice(e.message);setListState('failed')}});return()=>{active=false}},[view,boardId,category,user,boardRevision])
+ const [pendingBallot,setPendingBallot]=useState<{id:string;direction:Vote;category:BoardCategory;key:string}|null>(null)
+ const listKey=view+':'+boardId+':'+category
+ const currentList=useRef(listKey),loadedList=useRef('')
+ currentList.current=listKey
+ useEffect(()=>{
+  if(view!=='board'&&view!=='mine')return
+  let active=true
+  if(loadedList.current!==listKey){setListState('loading');setRecords([])}
+  api(view==='mine'?'mine':`board?challenge=${encodeURIComponent(boardId)}&category=${category}`).then(d=>{
+   if(active){setRecords(d.casts);setListState('ready');loadedList.current=listKey}
+  }).catch(e=>{if(active){setNotice(e.message);if(loadedList.current!==listKey)setListState('failed')}})
+  return()=>{active=false}
+ },[view,boardId,category,listKey,user,boardRevision])
+ const rankById=useMemo(()=>new Map([...records].sort((a,b)=>{
+  const net=(c:CastRecord)=>(c.rating?.up??0)-(c.rating?.down??0)
+  return net(b)-net(a)||a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id)
+ }).map((c,i)=>[c.id,i+1])),[records])
  // Preserve an unverified draft slot while the starter catalogue is on screen.
  function restorePicks(stored:unknown[],roster:Challenge) {
   const allowed=new Set(challengeActorIds(data,roster))
@@ -172,8 +183,7 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
  }
  function start(id:string,override?:Challenge){if(new URLSearchParams(location.search).has('board'))history.replaceState(null,'',location.pathname);closeSearchHelp();setActorTip(false);setRoleDetailsOpen(false);setRoleSearch('');refreshSuggestions();const c=override||data.challenges.find(c=>c.id===id)!;pendingPicks.current=[];let draft={picks:Array(c.roles.length).fill('') as string[],pitch:''};try{const d=JSON.parse(localStorage.getItem('wl-tester:'+id)||'null');if(id!=='custom'&&d&&Array.isArray(d.picks)&&(d.picks.length===c.roles.length || Array.isArray(d.roleIds))){const stored=Array.isArray(d.roleIds)?c.roles.map(r=>d.picks[d.roleIds.indexOf(r.id)]):d.picks;draft={picks:restorePicks(stored,c),pitch:typeof d.pitch==='string'?d.pitch.slice(0,1000):''}}}catch{}setSearchMode(id===initialData.challenges[1].id?'description':'name');setChallengeId(id);setPicks(draft.picks);setPitch(draft.pitch);setRole(Math.max(0,draft.picks.findIndex(x=>!x)));setSaved(null);setSearch('');setLimit(24);setReady(true);setView('cast');setNotice('')}
  async function openCast(c:CastRecord) {
-  if(c.published&&c.scores===undefined){try{c=(await api('cast?id='+encodeURIComponent(c.id))).cast}catch{}}
-  setShareNotice('');setRatingStatus('')
+  setShareNotice('')
   if(view==='board'&&location.protocol!=='file:')history.replaceState(null,'',location.pathname+'?cast='+encodeURIComponent(c.id));closeSearchHelp();setActorTip(false);setRoleDetailsOpen(false);
   let roster=programmeRoster(c.challengeId) || data.challenges.find(ch=>ch.id===c.challengeId && ch.id!=='custom' && !ch.literary) || {...c.snapshot.challenge,roles:c.snapshot.rosterRoles||c.snapshot.challenge.roles}
   if(c.challengeId.startsWith('free:')) {
@@ -190,16 +200,16 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
   setPicks(restored);setPitch(c.snapshot.pitch);setSaved(c);setRole(Math.max(0,restored.findIndex(Boolean)));setSearch('');setReady(false);setView('cast')
  }
  function accountNeeded(){if(user)return false;setAuth(true);return true}
- async function save(publish:boolean,enter=false,afterLogin=false){
-  if((!publish||enter)&&!afterLogin&&accountNeeded()){setFinishIntent(enter?'enter':'private');return}
+ async function save(publish:boolean,afterLogin=false){
+  if(!publish&&!afterLogin&&accountNeeded()){setFinishIntent('private');return}
   const requestedCast=currentCastKey.current
-  setShareNotice('');setRatingStatus('');setPublishing(publish)
+  setShareNotice('');setPublishing(publish)
   try{await run(async()=>{
-   const ownPrivate=enter&&saved&&!saved.published&&saved.ownerId===user?.id
-   const d=ownPrivate?await api('publish',{id:saved.id,throwdown:true}):await api('save',{...payload,publish,throwdown:enter})
+   const ownPrivate=publish&&saved&&!saved.published&&saved.ownerId===user?.id
+   const d=ownPrivate?await api('publish',{id:saved.id}):await api('save',{...payload,publish})
    if(currentCastKey.current!==requestedCast){setNotice('Your earlier choices were saved. Share again to include your latest changes.');return}
-   setSaved(d.cast);setRatingStatus(d.judging||'')
-   setFinishResult({id:d.cast.id,entered:enter});setNotice(enter?'Your cast is in the Throwdown.':publish?'Your public cast link is ready below.':'Saved privately to your Trophy Room.')
+   setSaved(d.cast)
+   setNotice(publish?'Your cast is open for voting.':'Saved privately to your Trophy Room.')
   })}finally{setPublishing(false)}
  }
  async function copySharedLink(){
@@ -207,15 +217,19 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
   try{await navigator.clipboard.writeText(sharedLink);setShareNotice('Link copied. Send it to someone to show them your cast.')}
   catch{sharedLinkField.current?.focus();sharedLinkField.current?.select();setShareNotice('Select and copy the link above to share your cast.')}
  }
- async function shareCastLink(){
-  if(!sharedLink||!navigator.share)return
-  try{await navigator.share({title:challenge.title+' · Wilder League cast',text:'Here’s my cast for '+challenge.title+'.',url:sharedLink});setShareNotice('Your cast link is ready to share.')}
-  catch(error){if((error as Error).name!=='AbortError')setShareNotice('Use Copy link or select the link above to share your cast.')}
+ async function submitBallot(ballot:NonNullable<typeof pendingBallot>){
+  try{
+   const {cast}=await api('vote',{id:ballot.id,category:ballot.category,direction:ballot.direction})
+   if(currentList.current===ballot.key)setRecords(rows=>rows.map(row=>row.id===ballot.id?{...row,...cast}:row))
+  }catch(err){
+   if((err as {status?:number}).status===401){setPendingBallot(ballot);return}
+   throw err
+  }
  }
- async function download(kind:'image'){await run(async()=>{const r=await fetch('/api/preview/export-'+kind,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)throw new Error((await r.json()).error);const url=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=url;a.download=challengeId+'-cast.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice('Image downloaded. Attach it to your Facebook post.')})}
  async function vote(c:CastRecord,direction:Vote){
-  if(accountNeeded())return
-  await run(async()=>{await api('vote',{id:c.id,category,direction});setBoardRevision(n=>n+1)})
+  const ballot={id:c.id,direction,category,key:listKey}
+  if(!user){setPendingBallot(ballot);return}
+  await submitBallot(ballot)
  }
  function remember(next:Journey){setJourney(next);try{localStorage.setItem(JOURNEY_KEY,JSON.stringify(next))}catch{setNotice('Progress cannot be saved in this browser. Keep this tab open.')}}
  function home(){setGuided(false);onRoomChange('library');setView('home');setNotice('');if(location.search)history.replaceState(null,'',location.pathname);window.scrollTo(0,0)}
@@ -249,18 +263,22 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
  }
  const visibleRoles=challenge.roles.map((r,i)=>({r,i})).filter(({r})=>r.name.toLowerCase().includes(roleSearch.trim().toLowerCase()))
  function beginGuided(){if(location.search)history.replaceState(null,'',location.pathname);remember(emptyJourney());setGuided(true);onRoomChange('guided');start(initialData.challenges[0].id);window.scrollTo(0,0)}
- const finishPrompt=<div className="throw-invite">
-   <h3>Nice cast. Want to throw it down?</h3>
-   <div className="actions"><button className="primary" disabled={!canSave||busy} onClick={()=>save(true,true)}>Throw it down</button>
-     <button disabled={!canSave||busy} onClick={()=>save(false)}>Keep it private</button></div>
-   {saved&&finishResult?.id===saved.id?<p role="status">{finishResult.entered?'Entered in the Throwdown.':saved.published?'Public cast saved.':'Saved privately.'} <a href="/trophy-room">Open your Trophy Room</a></p>:
-     <p className="muted">Enter for head-to-head voting, or keep your cast in your Trophy Room and enter later.</p>}
- </div>
- return <div className={'tester'+(view==='cast'?' casting-screen':'')}><header><button className="brand plain" onClick={home}>WilderLeague</button><nav><button onClick={home}>Casting room</button><button id="open-casting-tutorial" onClick={onTutorial}>Quick tutorial</button><button onClick={()=>openBoard(view==='cast'&&hasLeaderboard(challenge)?challengeId:boardId)}>Leaderboards</button><a href="/throwdown">The Throwdown</a><a href="/trophy-room">Trophy Room</a>{user?<><button onClick={()=>run(async()=>{await api('logout',{});setUser(null);setSaved(null);home()})}>Sign out · {user.username}</button></>:<button onClick={()=>{setNotice('');setRegister(false);setAuth(true)}}>Sign in</button>}</nav></header>
+ const sharePanel=<CastSharePanel title={challenge.title} payload={payload} enabled={canSave} publicUrl={sharedLink}>
+  {canSave&&<div className="cast-visibility">
+    {saved?.published?<><p><a href={sharedLink}>Open voting page</a>{hasLeaderboard(challenge)&&<> · <button className="text-link" onClick={()=>openBoard(challengeId)}>View leaderboard</button></>}</p>
+      <div className="actions"><input aria-label="Public cast link" ref={sharedLinkField} readOnly value={sharedLink} onFocus={e=>e.currentTarget.select()}/><button onClick={copySharedLink}>Copy link</button></div>
+    </>:<><p>{voteInvitation}</p><div className="actions">
+      <button className="primary" disabled={busy} onClick={()=>save(true)}>{publishing?'Publishing…':'Open to public voting'}</button>
+      {saved?<a href="/trophy-room">Saved in your Trophy Room</a>:<button disabled={busy} onClick={()=>save(false)}>Keep it private</button>}
+    </div></>}
+    {shareNotice&&<p role="status">{shareNotice}</p>}
+  </div>}
+ </CastSharePanel>
+ return <div className={'tester'+(view==='cast'?' casting-screen':'')}><header><button className="brand plain" onClick={home}>WilderLeague</button><nav><button onClick={home}>Casting room</button><button id="open-casting-tutorial" onClick={onTutorial}>Quick tutorial</button><button onClick={()=>openBoard(view==='cast'&&hasLeaderboard(challenge)?challengeId:boardId)}>Leaderboards</button><a href="/trophy-room">Trophy Room</a>{user?<><button onClick={()=>run(async()=>{await api('logout',{});setUser(null);setSaved(null);home()})}>Sign out · {user.username}</button></>:<button onClick={()=>{setNotice('');setRegister(false);setAuth(true)}}>Sign in</button>}</nav></header>
  <main>{notice&&<div className="notice" role="status">{notice}<button aria-label="Dismiss message" onClick={()=>setNotice('')}>×</button></div>}
- {view==='home'&&guided&&journey.stage<3&&<section className="opening"><p className="eyebrow">CHALLENGE {journey.stage+1} OF 3</p><h1>{journey.stage===0?'Who would you cast?':data.challenges[journey.stage].title}</h1><p>{journey.stage===0?'Reboot Breaking Bad today. Choose a living SNL cast member for Walter, Jesse and Skyler. Every role is open to any gender.':data.challenges[journey.stage].rule}</p><article><h2>{data.challenges[journey.stage].title}</h2><p>{data.challenges[journey.stage].season} · {data.challenges[journey.stage].roles.length} roles</p>{journey.stage===0&&<div className="opening-roles">{data.challenges[0].roles.map(r=><div key={r.id}><div className="opening-original"><OriginalPhoto key={originalImage(r)} name={r.originalActor} src={originalImage(r)}/><div><strong>{r.name}</strong><small>{r.originalActor}</small></div></div><p>{r.description}</p></div>)}</div>}<button className="primary" onClick={()=>{setGuided(true);start(data.challenges[journey.stage].id)}}>{journey.stage===0?'Cast the three roles':'Continue casting'} →</button></article><p className="muted">Try the opening challenges at your own pace. You can enter the casting room at any time.</p><p className="sample-label">The opening results use fixed sample scores to demonstrate the flow. They do not assess your choices.</p></section>}
- {view==='home'&&(!guided||journey.stage===3)&&<><a className="entry-back" href="/weekly-challenges">Weekly challenges</a><CastingLibrary titles={data.titles||[]} open={openTitle} busy={busy} {...picker}/><section className="library-extras"><details><summary>Casting challenges</summary>{retryFeatures&&<button onClick={retryFeatures}>Retry loading more challenges</button>}<div className="challenges">{initialData.challenges.map(c=><article key={c.id}><p className="eyebrow">{c.roles.length} ROLES</p><h2>{c.title}</h2><p>{c.rule}</p><p className="muted">{c.season}</p><button onClick={()=>{setGuided(false);start(c.id)}}>Cast the reboot →</button></article>)}</div></details><details><summary>Add your own title</summary><form className="custom-form" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{launch(customChallenge({title:f.get('title'),kind:f.get('kind'),roles:String(f.get('roles')).split('\n').map(s=>s.trim()).filter(Boolean)}))}catch(err){setNotice((err as Error).message)}}}><label>Title<input name="title" required maxLength={120}/></label><label>Format<select name="kind"><option value="show">Show</option><option value="book">Book</option><option value="movie">Film</option></select></label><label>Characters · one per line<textarea name="roles" required placeholder={'Character one\nCharacter two\nCharacter three'}/></label><p className="muted">1–30 characters per cast. You can create as many casts as you like.</p><button className="primary">Start casting</button></form></details></section><details className="journey-replay"><summary>Opening challenges and results</summary><p className="sample-label">Sample scores only. These were not AI assessments and do not count toward leaderboards.</p>{journey.results.map(r=><p key={r.challengeId}>{data.challenges.find(c=>c.id===r.challengeId)?.title}: {r.score}/100</p>)}<button disabled={partialCatalogue} onClick={beginGuided}>Play the opening challenges</button></details>{!publicMode&&<details><summary>More casting ideas</summary><Landing actors={data.actors} onStart={beginGuided}/></details>}</>}
- {view==='result'&&<section className="sample-result"><p className="eyebrow">CHALLENGE {journey.stage+1} OF 3 COMPLETE</p><h1>{challenge.title}</h1><div className="score"><span>Sample score</span><strong>{journey.results[journey.stage]?.score}<small>/100</small></strong></div><p className="sample-label">This is a fixed demonstration score, not a judgment of your cast. This score does not use AI or enter the leaderboards. Use “Take this cast to your AI” below for a discussion in your favourite model.</p><div className="cast-summary">{challenge.roles.map((r,i)=><CastCredit key={r.id} role={r} actor={actors.get(picks[i])}/>)}</div><div className="actions result-actions"><button className="primary" onClick={nextChallenge}>{journey.stage<2?`Continue to ${data.challenges[journey.stage+1].title}`:'Explore all challenges'} →</button><button onClick={()=>setView('cast')}>Review my choices</button></div>{finishPrompt}<details><summary>Export this cast</summary><div className="actions"><button disabled={busy} onClick={()=>download('image')}>Download cast image</button></div></details><TakeCastToAI key={JSON.stringify(payload)} snapshot={exportSnapshot} disabled={busy}/></section>}
+ {view==='home'&&guided&&journey.stage<3&&<section className="opening"><p className="eyebrow">CHALLENGE {journey.stage+1} OF 3</p><h1>{journey.stage===0?'Who would you cast?':data.challenges[journey.stage].title}</h1><p>{journey.stage===0?'Reboot Breaking Bad today. Choose a living SNL cast member for Walter, Jesse and Skyler. Every role is open to any gender.':data.challenges[journey.stage].rule}</p><article><h2>{data.challenges[journey.stage].title}</h2><p>{data.challenges[journey.stage].season} · {data.challenges[journey.stage].roles.length} roles</p>{journey.stage===0&&<div className="opening-roles">{data.challenges[0].roles.map(r=><div key={r.id}><div className="opening-original"><OriginalPhoto key={originalImage(r)} name={r.originalActor} src={originalImage(r)}/><div><strong>{r.name}</strong><small>{r.originalActor}</small></div></div><p>{r.description}</p></div>)}</div>}<button className="primary" onClick={()=>{setGuided(true);start(data.challenges[journey.stage].id)}}>{journey.stage===0?'Cast the three roles':'Continue casting'} →</button></article><p className="muted">Try the opening challenges at your own pace. You can enter the casting room at any time.</p></section>}
+ {view==='home'&&(!guided||journey.stage===3)&&<><a className="entry-back" href="/weekly-challenges">Weekly challenges</a><CastingLibrary titles={data.titles||[]} open={openTitle} busy={busy} {...picker}/><section className="library-extras"><details><summary>Casting challenges</summary>{retryFeatures&&<button onClick={retryFeatures}>Retry loading more challenges</button>}<div className="challenges">{initialData.challenges.map(c=><article key={c.id}><p className="eyebrow">{c.roles.length} ROLES</p><h2>{c.title}</h2><p>{c.rule}</p><p className="muted">{c.season}</p><button onClick={()=>{setGuided(false);start(c.id)}}>Cast the reboot →</button></article>)}</div></details><details><summary>Add your own title</summary><form className="custom-form" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{launch(customChallenge({title:f.get('title'),kind:f.get('kind'),roles:String(f.get('roles')).split('\n').map(s=>s.trim()).filter(Boolean)}))}catch(err){setNotice((err as Error).message)}}}><label>Title<input name="title" required maxLength={120}/></label><label>Format<select name="kind"><option value="show">Show</option><option value="book">Book</option><option value="movie">Film</option></select></label><label>Characters · one per line<textarea name="roles" required placeholder={'Character one\nCharacter two\nCharacter three'}/></label><p className="muted">1–30 characters per cast. You can create as many casts as you like.</p><button className="primary">Start casting</button></form></details></section><details className="journey-replay"><summary>Opening challenges</summary><button disabled={partialCatalogue} onClick={beginGuided}>Play the opening challenges</button></details>{!publicMode&&<details><summary>More casting ideas</summary><Landing actors={data.actors} onStart={beginGuided}/></details>}</>}
+ {view==='result'&&<section className="sample-result"><p className="eyebrow">CHALLENGE {journey.stage+1} OF 3 COMPLETE</p><h1>{challenge.title}</h1><div className="cast-summary">{challenge.roles.map((r,i)=><CastCredit key={r.id} role={r} actor={actors.get(picks[i])}/>)}</div><div className="actions result-actions"><button className="primary" onClick={nextChallenge}>{journey.stage<2?`Continue to ${data.challenges[journey.stage+1].title}`:'Explore all challenges'} →</button><button onClick={()=>setView('cast')}>Review my choices</button></div>{sharePanel}</section>}
  {view==='cast'&&<>
  {searchHelp==='character-search'&&<CastingTip target="character-search" heading="Who are you casting?"
    message="Type part of a character’s name to narrow the role list. Choose the character, then find an actor to play them." onDismiss={closeSearchHelp}/>}
@@ -268,13 +286,13 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
    message="Type a first or last name to narrow the actor pool. Drag a matching actor into the selected role." onDismiss={closeSearchHelp}/>}
  <div className="casting-navigation">
    <button className="plain" onClick={()=>guided?setView('home'):home()}>{guided?'← Introduction':'← Casting room'}</button>
-   <button type="button" className="primary submit-share-jump" aria-controls="cast-actions" title="Jump to saving, sharing, downloads and AI" onClick={()=>{castActions.current?.scrollIntoView({block:'start'});castActions.current?.focus({preventScroll:true})}}>Finish cast <span aria-hidden="true">↓</span></button>
+
    <TipsToggle/>
    {stuntBoard&&<button onClick={()=>openBoard(stuntBoard.id)}>House Rules Casting leaderboard</button>}
    {challenge.id==='free:'+thisWeek.slug&&<button onClick={()=>openBoard(thisWeek.id)}>This Week's Reboot leaderboard</button>}
    {hasLeaderboard(challenge)&&<button onClick={()=>openBoard(challengeId)}>{challengeId.startsWith('free:')?'Book leaderboards':challengeId.startsWith('weekly:')?'Weekly reboot leaderboards':'House Rules Casting leaderboards'}</button>}
  </div>
- <RoleDropBoard key={challenge.id} onCast={castActor}><div className="casting-intro">{guided&&<p className="eyebrow">OPENING CHALLENGE {journey.stage+1} OF 3</p>}<div className="section-title"><div><p className="eyebrow">{challenge.season} · {picks.filter(Boolean).length}/{challenge.roles.length} CAST</p><h1>{challenge.title}</h1><p>{challenge.rule}</p></div>{challenge.source&&<a href={challenge.source} target="_blank" rel="noreferrer">Roster reference ↗</a>}</div>{challenge.id.startsWith('free:')&&<section className="roster-tools">{challenge.literary?.kind==='book'&&challenge.literary.universeSlug&&<button className="plain" disabled={busy} onClick={()=>openTitle(challenge.literary!.universeSlug!)}>Cast the {challenge.literary.universe} universe</button>}{challenge.literary?.books&&<details><summary>Books in this universe ({challenge.literary.books.length})</summary><ul className="source-list">{challenge.literary.books.map(b=><li key={b.slug}><button className="plain" onClick={()=>openTitle(b.slug)} disabled={busy}>{b.title}</button> · <a href={b.source} target="_blank" rel="noreferrer">Book reference</a></li>)}</ul></details>}<RosterContribution key={challenge.id} challenge={challenge} roleName={challenge.roles[role].name}/></section>}
+ <RoleDropBoard key={challenge.id} onCast={castActor}><div className="casting-intro">{sharePanel}{guided&&<p className="eyebrow">OPENING CHALLENGE {journey.stage+1} OF 3</p>}<div className="section-title"><div><p className="eyebrow">{challenge.season} · {picks.filter(Boolean).length}/{challenge.roles.length} CAST</p><h1>{challenge.title}</h1><p>{challenge.rule}</p></div>{challenge.source&&<a href={challenge.source} target="_blank" rel="noreferrer">Roster reference ↗</a>}</div>{challenge.id.startsWith('free:')&&<section className="roster-tools">{challenge.literary?.kind==='book'&&challenge.literary.universeSlug&&<button className="plain" disabled={busy} onClick={()=>openTitle(challenge.literary!.universeSlug!)}>Cast the {challenge.literary.universe} universe</button>}{challenge.literary?.books&&<details><summary>Books in this universe ({challenge.literary.books.length})</summary><ul className="source-list">{challenge.literary.books.map(b=><li key={b.slug}><button className="plain" onClick={()=>openTitle(b.slug)} disabled={busy}>{b.title}</button> · <a href={b.source} target="_blank" rel="noreferrer">Book reference</a></li>)}</ul></details>}<RosterContribution key={challenge.id} challenge={challenge} roleName={challenge.roles[role].name}/></section>}
  {saved?.published&&challenge.literary&&<details className="shared-lineup" open><summary>{saved.username}’s shared cast · {saved.snapshot.actors.length} {saved.snapshot.actors.length===1?'pick':'picks'}</summary><div className="cast-summary">{saved.snapshot.challenge.roles.map((r,i)=><CastCredit key={r.id} role={r} actor={saved.snapshot.actors[i]}/>)}</div>{saved.snapshot.pitch&&<blockquote>{saved.snapshot.pitch}</blockquote>}</details>}
  {challenge.literary&&filledRoles.length>0&&<div className="draft-bar"><button onClick={()=>document.getElementById('finish-casting')?.scrollIntoView({block:'start'})}>Review {filledRoles.length} {filledRoles.length===1?'pick':'picks'}</button></div>}
  </div>
@@ -341,7 +359,7 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
  </form>
  {description&&<>{aiError?.key===challengeId+':'+search&&<p role="status">{aiError.message} {!user&&aiError.offerLogin&&<button className="text-link" onClick={()=>{setResumeSearch(challengeId+':'+search);setRegister(false);setNotice('');setAuth(true)}}>Sign in and search</button>}</p>}{activeAI&&<p role="status"><strong>Suggested actors</strong> — {activeAI.interpretation}{!activeAI.matches.length&&' No suggestions matched this challenge’s eligible catalogue. Try a broader reference.'}</p>}{!activeAI&&suggestions.unrecognized.length>0&&<p role="status">I can’t match “{suggestions.unrecognized.join(' ')}” yet. Try a nationality, background or style like warm, funny, intense or understated.</p>}</>}
  </section>
- {guided&&complete&&<div className="completed-cast"><span>All roles cast.</span><button className="primary" onClick={showResult}>See sample score →</button></div>}
+ {guided&&complete&&<div className="completed-cast"><span>All roles cast.</span><button className="primary" onClick={showResult}>See your cast →</button></div>}
  {partialCatalogue&&<p className="muted" role="status">
    {directoryFailed?'The full list couldn’t load.':'Loading the full actor list…'} You can cast with the starter actors now.
    {directoryFailed&&<> <button className="plain" onClick={retryDirectory}>Retry full actor list</button></>}
@@ -361,32 +379,16 @@ export default function TesterApp({data:initialData,publicMode=false,initialMode
   <h2>{canSave?'Your cast':'Make your case'}</h2>
   {filledRoles.length>0&&<div className="cast-summary">{challenge.roles.map((r,i)=>picks[i]&&<CastCredit key={r.id} role={r} actor={actors.get(picks[i])}/>)}</div>}
   <label>Why these choices? <span className="muted">Optional · {pitch.length}/1,000</span><textarea value={pitch} maxLength={1000} placeholder="Tell people what you see in this cast." onChange={e=>{setPitch(e.target.value);setReady(true);setSaved(null)}}/></label>
-  <div id="cast-actions" ref={castActions} className="cast-actions" role="group" aria-label="Finish, share and export your cast" tabIndex={-1}>
-   {guided?<div className="actions"><button className="primary" disabled={!complete||busy} onClick={showResult}>Finish cast & see sample score →</button></div>:<>
-    {canSave&&finishPrompt}
-    <details><summary>Share or download</summary>
-      <div className="actions"><button disabled={!canSave||busy} onClick={()=>save(true)}>Share &amp; get ratings</button><button disabled={!canSave||busy} onClick={()=>download('image')}>Download cast image</button></div>
-      <p className="muted">Sharing creates a public link and sends your cast to Anthropic for two ratings.{hasLeaderboard(challenge)&&' It also appears on this title’s leaderboard.'}</p>
-    </details>
-    {publishing&&<p className="share-progress" role="status">Creating your public link and rating your {filledRoles.length===1?'choice':'choices'}… This can take a few seconds.</p>}
-    {!canSave&&<p className="muted">Choose at least one actor to share, get ratings or export your cast.</p>}
-    {saved?.published&&<section className="shared-cast-result" aria-label="Your shared cast">
-     <h3>Your cast is shared</h3>
-     {saved.scores?<><p>{saved.snapshot.rosterRoles?`Partial cast · ${saved.snapshot.actors.length} of ${saved.snapshot.rosterRoles.length} roles rated.`:`${saved.snapshot.actors.length} ${saved.snapshot.actors.length===1?'role':'roles'} rated.`} These are AI ratings of the selected choices.</p><dl className="cast-ratings"><div><dt>Best Cast</dt><dd>{saved.scores.best}<span>/100</span><p>How well your choices fit the roles.</p></dd></div><div><dt>Hear Me Out</dt><dd>{saved.scores.hear}<span>/100</span><p>How convincing the unexpected choices are.</p></dd></div></dl></>:<p>{ratingStatus==='budget'?'The daily AI rating budget has been used up. Your link still works; try sharing again tomorrow for ratings.':ratingStatus==='pending'?'The AI is still rating this cast. Your link is ready; reopen it shortly to check the ratings.':'AI ratings aren’t available right now. Your public link still works.'}</p>}
-     <label>Public cast link<input ref={sharedLinkField} readOnly value={sharedLink} onFocus={e=>e.currentTarget.select()}/></label>
-     <div className="actions"><button type="button" disabled={!sharedLink} onClick={copySharedLink}>Copy link</button>{nativeSharing&&<button type="button" disabled={!sharedLink} onClick={shareCastLink}>Share link…</button>}{hasLeaderboard(challenge)&&<button onClick={()=>openBoard(challengeId)}>View this leaderboard</button>}</div>
-     {shareNotice&&<p role="status">{shareNotice}</p>}
-    </section>}
-
-    <TakeCastToAI key={JSON.stringify(payload)} snapshot={exportSnapshot} disabled={busy}/>
-   </>}
-  </div>
-  {guided&&<p className="sample-label">Sample scores demonstrate the flow; they do not assess your choices. No account required.</p>}
+  {guided&&<button className="primary" disabled={!complete||busy} onClick={showResult}>Finish cast →</button>}
  </section></>}
  {(view==='board'||view==='mine')&&<><h1>{view==='mine'?'My casts':'Leaderboards'}</h1>{view==='board'&&<><BoardPicker id={boardId} select={id=>openBoard(id,category)} books={boardBooks} challenges={initialData.challenges}/>
- <h2>{boardTitle}</h2>{rankedRoster&&<p>{rankedRoster.season} · {rankedRoster.rule}</p>}<button onClick={castBoardTitle}>Cast your own ensemble</button><div className="actions"><button aria-pressed={category==='best'} className={category==='best'?'primary':''} onClick={()=>openBoard(boardId,'best')}>Best Cast</button><button aria-pressed={category==='hear'} className={category==='hear'?'primary':''} onClick={()=>openBoard(boardId,'hear')}>Hear Me Out</button></div><p>{category==='best'?'Which ensemble would you most want to watch?':'Which unexpected cast has won you over?'}</p><p className="muted">Each account can upvote or downvote a cast once per category. Select your vote again to remove it. AI sets the starting score. From 21 votes on an individual cast in this category, member approval and the AI score each count for 50%. Ties go to the earlier cast.</p></>}{listState==='loading'&&<p role="status">Loading casts…</p>}{listState==='failed'&&<button onClick={()=>{setNotice('');setBoardRevision(n=>n+1)}}>Retry loading casts</button>}{listState==='ready'&&!records.length&&<div className="empty"><h2>{view==='mine'?'No saved casts yet.':'No casts submitted yet.'}</h2><p>Build a cast and {view==='mine'?'save it here.':'be the first to submit it.'}</p><button onClick={()=>view==='board'?castBoardTitle():start(challengeId)}>Start casting</button></div>}<div className="entries">{records.map((c,i)=><article key={c.id}><p className="eyebrow">{view==='board' && c.rating?.score!=null?`#${i+1} · `:''}{c.ownerId===houseId?'Wilder League · Starter cast':c.username+' · '+(c.published?'PUBLIC':'PRIVATE')}</p><h2>{c.snapshot.challenge.title}</h2>{c.snapshot.rosterRoles&&<p className="muted">Partial cast · {c.snapshot.actors.length} of {c.snapshot.rosterRoles.length} roles</p>}<div className="cast-summary">{c.snapshot.challenge.roles.map((r,j)=><CastCredit key={r.id} role={r} actor={c.snapshot.actors[j]}/>)}</div>{c.snapshot.pitch&&<blockquote>{c.snapshot.pitch}</blockquote>}<div className="actions"><button onClick={()=>openCast(c)}>Open cast</button></div>{view==='board'&&c.rating?<BoardBallot starter={c.ownerId===houseId} rating={c.rating} disabled={busy||c.ownerId===user?.id} onVote={direction=>vote(c,direction)}/>:<small>Best Cast upvotes · {c.best} · Hear Me Out upvotes · {c.hear}</small>}</article>)}</div></>}
+ <h2>{boardTitle}</h2>{rankedRoster&&<p>{rankedRoster.season} · {rankedRoster.rule}</p>}<button onClick={castBoardTitle}>Cast your own ensemble</button><div className="actions"><button aria-pressed={category==='best'} className={category==='best'?'primary':''} onClick={()=>openBoard(boardId,'best')}>Best Cast</button><button aria-pressed={category==='hear'} className={category==='hear'?'primary':''} onClick={()=>openBoard(boardId,'hear')}>Hear Me Out</button></div><p>{category==='best'?'Which ensemble would you most want to watch?':'Which unexpected cast has won you over?'}</p><p className="muted">Each account can upvote or downvote a cast once per category. Select your vote again to remove it. Casts rank by upvotes minus downvotes. Ties go to the earlier cast.</p></>}{listState==='loading'&&<p role="status">Loading casts…</p>}{listState==='failed'&&<button onClick={()=>{setNotice('');setBoardRevision(n=>n+1)}}>Retry loading casts</button>}{listState==='ready'&&!records.length&&<div className="empty"><h2>{view==='mine'?'No saved casts yet.':'No casts submitted yet.'}</h2><p>Build a cast and {view==='mine'?'save it here.':'be the first to submit it.'}</p><button onClick={()=>view==='board'?castBoardTitle():start(challengeId)}>Start casting</button></div>}<div className="entries">{records.map(c=><article key={c.id}><p className="eyebrow">{view==='board' && c.rating?`#${rankById.get(c.id)} · `:''}{c.ownerId===houseId?'Wilder League · Starter cast':c.username+' · '+(c.published?'PUBLIC':'PRIVATE')}</p><h2>{c.snapshot.challenge.title}</h2>{c.snapshot.rosterRoles&&<p className="muted">Partial cast · {c.snapshot.actors.length} of {c.snapshot.rosterRoles.length} roles</p>}<div className="cast-summary">{c.snapshot.challenge.roles.map((r,j)=><CastCredit key={r.id} role={r} actor={c.snapshot.actors[j]}/>)}</div>{c.snapshot.pitch&&<blockquote>{c.snapshot.pitch}</blockquote>}<div className="actions"><button onClick={()=>openCast(c)}>Open cast</button></div>{view==='board'&&c.rating?<BoardBallot key={listKey+':'+c.id} label={c.username+'’s '+c.snapshot.challenge.title+' cast'} rating={c.rating} disabled={busy||c.ownerId===user?.id} onVote={direction=>vote(c,direction)}/>:<small>Best Cast upvotes · {c.best} · Hear Me Out upvotes · {c.hear}</small>}</article>)}</div></>}
  </main><footer>{publicMode?'WilderLeague beta. New beta accounts are separate from earlier WilderLeague accounts; existing data is preserved. Accounts, casts and AI results are stored online. No password recovery yet.':'Local tester preview. Accounts and casts stay on this computer. No password recovery yet.'} Living-actor eligibility uses a Wikidata snapshot checked October 26, 2026; missing or uncertain records are excluded. <a href="/beta-info">Privacy & feedback</a></footer>
  {inspectedActor&&<ActorAnalysisDialog key={inspectedActor.id} actor={inspectedActor} onDismiss={()=>setInspectedActor(null)}/>}
- {auth&&<div className="modal-backdrop"><section role="dialog" aria-modal="true" aria-labelledby="auth-title" className="modal"><button className="close" aria-label="Close account dialog" onClick={()=>{setFinishIntent(null);setResumeSearch(null);setAuth(false)}}>×</button><h2 id="auth-title">{register?'Create an account':'Sign in'}</h2><p>{resumeSearch?'Your actor search will run as soon as you sign in.':'Use it to save casts and vote. Your current choices will stay here.'}</p><form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);run(async()=>{const d=await api(register?'register':'login',{username:f.get('username'),password:f.get('password')});setUser(d.user);setAuth(false);setResumeSearch(null);setFinishIntent(null);if(finishIntent){await save(finishIntent==='enter',finishIntent==='enter',true)}else if(resumeSearch===challengeId+':'+search){setNotice('');await searchAI()}else setNotice('Signed in. You can now save privately or vote.')})}}><label>Username<input name="username" autoComplete="username" required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" autoFocus/></label><label>Password<input name="password" type="password" autoComplete={register?'new-password':'current-password'} required minLength={register?MIN_PASSWORD_LENGTH:1} maxLength={MAX_PASSWORD_LENGTH} aria-describedby={register?'signup-password-help':undefined}/></label><p className="muted" id="signup-password-help">{register?`At least ${MIN_PASSWORD_LENGTH} characters. Save your password. Account recovery is unavailable.`:'Use your account for this new casting experience.'}</p>{notice&&<p role="alert">{notice}</p>}<button className="primary" disabled={busy}>{busy?'Please wait…':register?'Create account':'Sign in'}</button></form><button className="plain" onClick={()=>{setRegister(!register);setNotice('')}}>{register?'Already have an account? Sign in':'Create an account'}</button></section></div>}
+ {pendingBallot&&<MemberSignIn title="Sign in to vote" close={()=>setPendingBallot(null)} done={async member=>{
+  const ballot=pendingBallot;setPendingBallot(null)
+  try{await submitBallot(ballot)}catch(e){setNotice((e as Error).message)}finally{setUser(member)}
+ }}/>}
+ {auth&&<div className="modal-backdrop"><section role="dialog" aria-modal="true" aria-labelledby="auth-title" className="modal"><button className="close" aria-label="Close account dialog" onClick={()=>{setFinishIntent(null);setResumeSearch(null);setAuth(false)}}>×</button><h2 id="auth-title">{register?'Create an account':'Sign in'}</h2><p>{resumeSearch?'Your actor search will run as soon as you sign in.':'Use it to save casts and vote. Your current choices will stay here.'}</p><form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);run(async()=>{const d=await api(register?'register':'login',{username:f.get('username'),password:f.get('password')});setUser(d.user);setAuth(false);setResumeSearch(null);setFinishIntent(null);if(finishIntent){await save(false,true)}else if(resumeSearch===challengeId+':'+search){setNotice('');await searchAI()}else setNotice('Signed in. You can now save privately or vote.')})}}><label>Username<input name="username" autoComplete="username" required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" autoFocus/></label><label>Password<input name="password" type="password" autoComplete={register?'new-password':'current-password'} required minLength={register?MIN_PASSWORD_LENGTH:1} maxLength={MAX_PASSWORD_LENGTH} aria-describedby={register?'signup-password-help':undefined}/></label><p className="muted" id="signup-password-help">{register?`At least ${MIN_PASSWORD_LENGTH} characters. Save your password. Account recovery is unavailable.`:'Use your account for this new casting experience.'}</p>{notice&&<p role="alert">{notice}</p>}<button className="primary" disabled={busy}>{busy?'Please wait…':register?'Create account':'Sign in'}</button></form><button className="plain" onClick={()=>{setRegister(!register);setNotice('')}}>{register?'Already have an account? Sign in':'Create an account'}</button></section></div>}
  </div>
 }

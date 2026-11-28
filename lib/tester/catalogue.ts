@@ -42,7 +42,7 @@ async function fetchOriginalPortraits(){
 const getOriginalPortraits=unstable_cache(fetchOriginalPortraits,['tester-original-portraits-v1'],{revalidate:3600})
 const getActorCount=unstable_cache(fetchActorCount,['tester-actor-count-v1'],{revalidate:3600})
 const getActorPage=unstable_cache(fetchActorPage,['tester-actor-page-v1'],{revalidate:3600})
-const getFeatured=unstable_cache(fetchFeatured,['tester-featured-v3'],{revalidate:3600})
+const getFeatured=unstable_cache(fetchFeatured,['tester-featured-v4'],{revalidate:3600})
 
 async function loadCastingDirectory(cached:boolean):Promise<Catalogue>{
  const count=await (cached?getActorCount:fetchActorCount)()

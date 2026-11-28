@@ -1,0 +1,9 @@
+.tester .vote-pair { display:inline-flex; align-items:stretch; overflow:visible; gap:0; border-radius:99px; background:#221e27; color:#f9f2fc; }
+.tester .vote-pair button { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; min-width:58px; min-height:44px; margin:0; padding:5px 12px; border:1px solid #796c81; border-radius:99px 0 0 99px; background:transparent; color:inherit; font:650 1rem/1.1 system-ui,sans-serif; font-variant-numeric:tabular-nums; touch-action:manipulation; }
+.tester .vote-pair button+button { border-radius:0 99px 99px 0; margin-left:-1px; }
+.tester .vote-pair button[aria-pressed=true] { position:relative; background:#dec6ff; color:#23162d; border-color:#dec6ff; }
+.tester .vote-pair button:focus-visible { position:relative; z-index:1; outline:2px solid #fff; outline-offset:2px; }
+.tester .vote-pair span { font-size:1.3rem; }
+.tester .vote-widget small[role=alert] { display:block; margin-top:5px; }
+@media (hover:hover) { .tester .vote-pair button:enabled:hover { border-color:#ead7ff; } }
+@media (prefers-reduced-motion:no-preference) { .tester .vote-pair button { transition:background-color .12s,color .12s,border-color .12s; } }

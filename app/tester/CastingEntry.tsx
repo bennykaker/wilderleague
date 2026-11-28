@@ -126,7 +126,7 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
         <div className="welcome-story">
           <div className="welcome-balloon">
             <h1 id="welcome-title"><span>Welcome to </span>Wilder League.</h1>
-            <div className="welcome-jumps"><a className="welcome-jump" href="#example-casts">See our casts</a><a className="welcome-jump" href="/casting">Pick a title</a><a className="welcome-jump" href="/top-cast">Top Cast</a><a className="welcome-jump" href="/hear-me-out">Hear Me Out</a><a className="welcome-jump" href="/throwdown">The Throwdown</a><a className="welcome-jump" href="/trophy-room">Trophy Room</a></div>
+            <div className="welcome-jumps"><a className="welcome-jump" href="#example-casts">See our casts</a><a className="welcome-jump" href="/casting">Pick a title</a><a className="welcome-jump" href="/top-cast">Top Cast</a><a className="welcome-jump" href="/hear-me-out">Hear Me Out</a><a className="welcome-jump" href="/trophy-room">Trophy Room</a></div>
             <p className="welcome-lede">Hello, fellow film and book people. I made a game for us.</p>
             <div className="welcome-copy">
               <p>The idea is that you pick an old movie and recast it with actors you think could do a better job.</p>
@@ -161,7 +161,7 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
 
   if (screen==='picker') return <div className="tester wl-splash">
     <main className="splash-layout">
-      <nav className="cast-discovery" aria-label="Casting pages"><a className="entry-back" href="/weekly-challenges">Back to weekly challenges</a><a className="entry-back" href="/top-cast">Top Cast</a><a className="entry-back" href="/hear-me-out">Hear Me Out</a><a className="entry-back" href="/throwdown">The Throwdown</a><a className="entry-back" href="/trophy-room">Trophy Room</a></nav>
+      <nav className="cast-discovery" aria-label="Casting pages"><a className="entry-back" href="/weekly-challenges">Back to weekly challenges</a><a className="entry-back" href="/top-cast">Top Cast</a><a className="entry-back" href="/hear-me-out">Hear Me Out</a><a className="entry-back" href="/trophy-room">Trophy Room</a></nav>
       <CastingLibrary {...picker} titles={data.titles||[]} busy={false}
         open={slug=>location.assign('/?title='+encodeURIComponent(slug))}/>
     </main>

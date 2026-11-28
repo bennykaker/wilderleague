@@ -6,8 +6,15 @@ export type BoardRating = {
   up: number
   down: number
   mine: Vote
-  ai: number | null
-  score: number | null
+}
+
+export type VoteTally=Pick<BoardRating,'up'|'down'|'mine'>
+export function projectVote(tally:VoteTally,direction:Vote):VoteTally {
+  return {
+    up:tally.up-Number(tally.mine===1)+Number(direction===1),
+    down:tally.down-Number(tally.mine===-1)+Number(direction===-1),
+    mine:direction,
+  }
 }
 
 export function hasLeaderboard(challenge:Challenge | undefined) {

@@ -36,9 +36,10 @@ function hostedMock(){
   if(action==='mine')return [...casts.values()].filter(cast=>cast.ownerId===payload.viewer)
   throw Error('Unexpected RPC: '+action)
  }
- Object.defineProperty(store,'client',{value:{rpc:async(name:string)=>{
-  assert.equal(name,'wl_beta_ranked_board')
-  return {data:[...casts.values()],error:null}
+ Object.defineProperty(store,'client',{value:{from:()=>{
+   const rows=[...casts.values()].map(c=>({id:c.id,user_id:c.ownerId,challenge_id:c.challengeId,created_at:c.createdAt,snapshot:c.snapshot,account:{username:c.username},up:[{count:0}],down:[{count:0}],best:[{count:0}],hear:[{count:0}],mine:[]}))
+   const query={select(){return this},in(){return this},order(){return this},eq(){return this},range(){return this},then(resolve:(value:unknown)=>unknown){return resolve({data:rows,error:null})}}
+   return query
  }}})
  return {store,users,sessions,casts,calls}
 }

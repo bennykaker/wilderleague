@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import {literaryTitles} from '../../../lib/tester/books'
 
 export default function SubmitArtPage() {
   const [form, setForm] = useState({ name: '', email: '', title: '', character: '', message: '' })
@@ -39,7 +40,10 @@ export default function SubmitArtPage() {
     const data = new FormData()
     data.append('name', form.name)
     data.append('email', form.email)
-    data.append('title', form.title)
+    const work=literaryTitles.find(t=>t.slug===form.title)
+    if(!work){setStatus('error');setErrorMsg('Choose a book or universe.');return}
+    data.append('title',work.title)
+    data.append('slug',work.slug)
     data.append('character', form.character)
     data.append('message', form.message)
     data.append('consent', 'yes')
@@ -106,8 +110,8 @@ export default function SubmitArtPage() {
             </div>
 
             <div>
-              <label style={labelStyle}>Title (film, show, or book) <span style={{ color: '#ef4444' }}>*</span></label>
-              <input style={inputStyle} value={form.title} onChange={e => update('title', e.target.value)} placeholder="e.g. Fourth Wing, The Sopranos" />
+              <label style={labelStyle}>Book or universe <span style={{ color: '#ef4444' }}>*</span></label>
+              <select required style={inputStyle} value={form.title} onChange={e=>update('title',e.target.value)}><option value="">Choose a book or universe</option>{literaryTitles.map(t=><option key={t.slug} value={t.slug}>{t.title}</option>)}</select>
             </div>
 
             <div>

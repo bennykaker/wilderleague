@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {imageSize} from 'image-size'
 import {StoreError,TesterStore} from './store'
 import type {HostedStore} from './hosted-store'
-import type {Challenge} from './model'
+import {acceptsRosterArt,type Challenge} from './model'
 
 const maxImage = 4*1024*1024
 const maxRequest = maxImage+16000
@@ -56,6 +56,7 @@ export async function receiveContribution(req:Request,store:HostedStore|TesterSt
   const kind=field('kind',12,true),slug=field('slug',150,true),character=field('character',120,true)
   if (!Object.hasOwn(actions,kind)) throw new StoreError('Choose a contribution type.')
   const title=await resolve(slug)
+  if(kind==='art'&&!acceptsRosterArt(title))throw new StoreError('Fan art is available for books and universes.')
   if ((kind==='remove'||kind==='correct')&&!title.roles.some(r=>r.name===character))throw new StoreError('Choose a character from the roster.')
   const message=field('message',2000,kind!=='art'),credit=field('credit',100,kind==='art'),email=field('email',254,kind==='art')
   let attachment:Buffer|undefined,filename=''

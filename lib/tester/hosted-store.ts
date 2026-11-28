@@ -71,9 +71,36 @@ export class HostedStore{
   return {member,casts,more:data.length>trophyPageSize}
  }
  async board(challengeId:string,category:BoardCategory,viewer=''):Promise<CastRecord[]>{
-  const {data,error}=await this.client.rpc('wl_beta_ranked_board',{challenge:challengeId,board_category:category,viewer})
+  const candidates:{id:string;created_at:string;up:number;down:number}[]=[]
+  const pageSize=500
+  for(let from=0;;from+=pageSize){
+    const {data,error}=await this.client.from('wl_beta_casts')
+      .select('id,created_at,up:wl_beta_votes(count),down:wl_beta_votes(count)')
+      .eq('challenge_id',challengeId).eq('published',true)
+      .eq('up.category',category).eq('up.direction',1).eq('down.category',category).eq('down.direction',-1)
+      .order('created_at').order('id').range(from,from+pageSize-1)
+    if(error)throw new StoreError('The leaderboard could not be loaded.',503)
+    for(const c of data)candidates.push({...c,up:c.up[0].count,down:c.down[0].count})
+    if(data.length<pageSize)break
+  }
+  // Stable ties keep the database's original creation order.
+  const leaders=candidates.sort((a,b)=>(b.up-b.down)-(a.up-a.down)).slice(0,50)
+  if(!leaders.length)return []
+  const {data,error}=await this.client.from('wl_beta_casts').select('id,user_id,challenge_id,created_at,snapshot,account:wl_beta_users!wl_beta_casts_user_id_fkey(username),best:wl_beta_votes(count),hear:wl_beta_votes(count),mine:wl_beta_votes(category,direction)')
+    .in('id',leaders.map(c=>c.id)).eq('published',true)
+    .eq('best.category','best').eq('best.direction',1).eq('hear.category','hear').eq('hear.direction',1)
+    .eq('mine.user_id',viewer||'00000000-0000-0000-0000-000000000000')
   if(error)throw new StoreError('The leaderboard could not be loaded.',503)
-  return (data as CastRecord[]).map(publicCastRecord)
+  const rows=new Map(data.map(c=>[c.id,c]))
+  return leaders.flatMap(leader=>{
+    const row=rows.get(leader.id)
+    if(!row)return []
+    const account=Array.isArray(row.account)?row.account[0]:row.account
+    const my=(cat:BoardCategory)=>(row.mine.find(v=>v.category===cat)?.direction??0) as Vote
+    return [publicCastRecord({id:row.id,ownerId:row.user_id,username:account.username,challengeId:row.challenge_id,
+      createdAt:row.created_at,published:true,snapshot:row.snapshot,best:row.best[0].count,hear:row.hear[0].count,
+      myBest:my('best')===1,myHear:my('hear')===1,rating:{up:leader.up,down:leader.down,mine:my(category)}})]
+  })
  }
  async seedReviewedExamples(board:Challenge, casts:CastRecord[]) {
   if(!board.roles.some(role=>reviewedPicks(board.title,role.name)))return false
@@ -117,6 +144,16 @@ export class HostedStore{
  async vote(user:User,id:string,category:BoardCategory,value:Vote|boolean){
   const {error}=await this.client.rpc('wl_beta_set_vote',{voter:user.id,entry:id,board_category:category,choice:Number(value)})
   if(error)throw new StoreError(error.message.startsWith('WL:')?error.message.slice(3):'The vote could not be saved.',error.message.startsWith('WL:')?400:503)
-  return await this.cast(id,user.id)
+  const [cast,rating]=await Promise.all([this.cast(id,user.id),this.voteTally(id,category,user.id)])
+  if(!cast)throw new StoreError('Cast not found.',404)
+  return {...cast,rating}
+ }
+ async voteTally(id:string,category:BoardCategory,viewer=''){
+  const tally=await this.client.from('wl_beta_casts')
+    .select('up:wl_beta_votes(count),down:wl_beta_votes(count),mine:wl_beta_votes(direction)')
+    .eq('id',id).eq('up.category',category).eq('up.direction',1).eq('down.category',category).eq('down.direction',-1)
+    .eq('mine.user_id',viewer||'00000000-0000-0000-0000-000000000000').eq('mine.category',category).single()
+  if(tally.error)throw new StoreError('Unable to confirm the vote. Tap again to retry.',503)
+  return {up:tally.data.up[0].count,down:tally.data.down[0].count,mine:(tally.data.mine[0]?.direction??0) as Vote}
  }
 }

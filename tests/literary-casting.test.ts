@@ -163,25 +163,24 @@ test('book boards list shared casts per title with separate ballots and keep ord
    const input={challengeId:book.id,picks:[catalogue.actors[0].id],roleIds:[book.roles[0].id],pitch:'A deadpan Vimes.',publish:false}
    const saved=await (await post('save',input,ownerCookie)).json()
    assert.deepEqual((await (await board(book.id)).json()).casts,[])
-   // A published cast from before book scoring is immediately visible. A voluntary
-   // resubmission can attach a score to the same entry without losing its votes.
+   // An existing cast with a historical score can still be shared and voted on.
    store.publish(owner,saved.cast.id)
    assert.equal((await (await board(book.id)).json()).casts[0].id,saved.cast.id)
    await scoreBoardCast(store,store.cast(saved.cast.id)!,async()=>({scores:{best:85,hear:73},cost:0}))
    const shared=await (await post('save',{...input,publish:true},ownerCookie)).json()
    assert.equal(shared.cast.id,saved.cast.id)
-   assert.ok(shared.judging)
+   assert.equal(shared.judging,undefined)
    const vote=await post('vote',{id:saved.cast.id,category:'hear',direction:1},readerCookie)
    assert.equal(vote.status,200)
    const best=await (await board(book.id,'best',readerCookie)).json()
    const hear=await (await board(book.id,'hear',readerCookie)).json()
    assert.equal(best.casts.length,1);assert.equal(hear.casts.length,1)
-   assert.deepEqual(best.casts[0].rating,{ai:85,score:85,up:0,down:0,mine:0})
-   assert.deepEqual(hear.casts[0].rating,{ai:73,score:73,up:1,down:0,mine:1})
+   assert.deepEqual(best.casts[0].rating,{up:0,down:0,mine:0})
+   assert.deepEqual(hear.casts[0].rating,{up:1,down:0,mine:1})
    assert.deepEqual((await (await board(other.id)).json()).casts,[])
    assert.equal((await board(databaseBook.id)).status,200)
    for(const id of [film.id,'custom','free:universe-discworld','free:book-invented']) assert.equal((await board(id)).status,400,id)
    const ordinary=store.save(owner,{challenge:film,actors:catalogue.actors.slice(0,film.roles.length),pitch:''},true)
-   assert.equal((await post('vote',{id:ordinary.id,category:'best',direction:1},readerCookie)).status,400)
+   assert.equal((await post('vote',{id:ordinary.id,category:'best',direction:1},readerCookie)).status,200)
  }finally{store.close()}
 })

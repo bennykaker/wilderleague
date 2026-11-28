@@ -114,11 +114,11 @@ async function buildProperty(slug:string):Promise<Property> {
   const source=new Map(roster.roles.map(role=>[characterKey(slug,role.name),role]))
   return {slug,title:roster.title,roles:completeOpeningLineup(slug,roster.title,roles,source,directory.actors)}
 }
-const localProperty=unstable_cache(buildProperty,['top-cast-property-v2'],{revalidate:60})
+const localProperty=unstable_cache(buildProperty,['top-cast-property-v3'],{revalidate:60})
 export async function getProperty(slug:string):Promise<Property>{
   if(process.env.WL_CLOUDFLARE!=='1')return localProperty(slug)
   // Cache only public candidate lists. Votes and viewer identity always come from live storage.
-  const cache=await caches.open('top-cast-candidates-v2')
+  const cache=await caches.open('top-cast-candidates-v3')
   const key=new Request('https://www.wilderleague.com/__worker-cache/top-cast/'+slug)
   const hit=await cache.match(key)
   if(hit)return hit.json() as Promise<Property>

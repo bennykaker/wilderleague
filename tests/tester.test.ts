@@ -58,7 +58,7 @@ test('HTTP API rejects cross-origin writes and preserves account boundaries',asy
  }finally{s.close()}
 })
 test('exports include complete ensemble and render as PNG without actor photos',async()=>{
- for(const c of challenges){const snap=makeSnapshot({...input,challengeId:c.id,picks:actors.slice(0,c.roles.length).map(a=>a.id)},catalogue),pack=analysisPack(snap);for(const r of c.roles)assert.ok(pack.includes(r.name));assert.ok(pack.includes('not full scripts or a verified filmography'));const meta=await sharp(await castImage(snap)).metadata();assert.equal(meta.format,'png');assert.equal(meta.width,1080);assert.equal(meta.height,272+Math.ceil(c.roles.length/3)*430)}
+ for(const c of challenges){const snap=makeSnapshot({...input,challengeId:c.id,picks:actors.slice(0,c.roles.length).map(a=>a.id)},catalogue),pack=analysisPack(snap);for(const r of c.roles)assert.ok(pack.includes(r.name));assert.ok(pack.includes('not full scripts or a verified filmography'));const meta=await sharp(await castImage(snap)).metadata();assert.equal(meta.format,'png');assert.equal(meta.width,1080);assert.equal(meta.height,260+c.roles.length*142)}
 })
 
 test('signed-in ballot requests can switch or clear one vote and reject invalid directions',async()=>{
@@ -77,8 +77,22 @@ test('signed-in ballot requests can switch or clear one vote and reject invalid 
    assert.equal((await post({...ballot,direction:-1},cookie)).status,200)
    const url='http://preview.test/api/preview/board?category=best&challenge='+input.challengeId
    const board=await (await handle(new Request(url,{headers:{cookie}}))).json()
-   assert.deepEqual(board.casts[0].rating,{ai:null,score:null,up:0,down:1,mine:-1})
+   assert.deepEqual(board.casts[0].rating,{up:0,down:1,mine:-1})
    assert.equal((await post({...ballot,direction:0},cookie)).status,200)
    assert.equal(store.board(input.challengeId,'best')[0].rating!.down,0)
  } finally {store.close()}
+})
+
+test('share posters label the original and replacement actor for each selected role',async()=>{
+ const {castPosterSvg}=await import('../lib/tester/exports')
+ const snapshot=makeSnapshot(input,catalogue)
+ const poster=castPosterSvg(snapshot,[])
+ assert.match(poster,/ORIGINAL CAST/)
+ assert.match(poster,/MY CAST/)
+ for(const [i,r] of snapshot.challenge.roles.entries()){
+  assert.ok(poster.includes(r.originalActor))
+  assert.ok(poster.includes(snapshot.actors[i].name))
+ }
+ const book={...snapshot,challenge:{...snapshot.challenge,roles:snapshot.challenge.roles.map(r=>({...r,originalActor:''}))}}
+ assert.doesNotMatch(castPosterSvg(book,[]),/ORIGINAL CAST/)
 })

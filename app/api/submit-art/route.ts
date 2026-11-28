@@ -1,5 +1,6 @@
 import {sendArtwork,singleArtistEmail} from '../../../lib/fan-art-mail'
 import {boundedForm,readArtwork} from '../../../lib/tester/contributions'
+import {literaryChallenge} from '../../../lib/tester/books'
 import {clientAddress} from '../../../lib/tester/client-address'
 import {HostedStore} from '../../../lib/tester/hosted-store'
 import {StoreError} from '../../../lib/tester/store'
@@ -20,7 +21,9 @@ export async function POST(req:Request) {
     const value=data.get(key)
     return typeof value==='string'?value.trim():''
   }
-  const name=field('name'),email=field('email'),title=field('title'),character=field('character'),message=field('message')
+  const name=field('name'),email=field('email'),character=field('character'),message=field('message')
+  const title=literaryChallenge(field('slug'))?.title
+  if(!title)return Response.json({error:'Choose a book or universe for fan art.'},{status:400})
   const file=data.get('file')
   if (!name || !title || !file || typeof file==='string' || !file.size)
     return Response.json({error:'Missing required fields.'},{status:400})

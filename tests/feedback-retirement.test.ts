@@ -16,7 +16,7 @@ test('retired review endpoints stop stale requests before any store or catalogue
   for(const action of ['feedback','feedback-status'])for(const method of ['GET','POST']){
    const response=await api(new Request('https://example.test/api/preview/'+action,{method,headers:{cookie:'wl_tester_session=old-session'},...(method==='POST'?{body:'old or malformed body'}:{})}))
    assert.equal(response.status,410)
-   assert.match((await response.json()).error,/Take this cast to your AI/)
+   assert.match((await response.json()).error,/reviews have been retired/)
    assert.equal(response.headers.get('cache-control'),'no-store')
   }
  }

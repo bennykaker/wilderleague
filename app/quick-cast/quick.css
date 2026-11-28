@@ -28,3 +28,5 @@ button.actor-photo:disabled{opacity:.55;cursor:not-allowed}
 .quick-preview .cast-sign-in input{padding:9px;border:1px solid #716878}
 .quick-preview .cast-sign-in button{margin:6px;padding:8px}
 .quick-preview .cast-sign-in::backdrop{background:#151318b5}
+.quick-preview .cast-share-panel{background:#283029;color:#fff}
+@media(min-width:900px){.results:has(>.cast-share-panel){display:flow-root}.results>.cast-share-panel{float:right;width:min(43%,470px);margin:0 0 20px 24px}.results>.cast-poster{overflow:hidden}.results>.result-actions{clear:both}}

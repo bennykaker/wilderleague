@@ -1,8 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {TesterStore,StoreError} from '../lib/tester/store'
+import {TesterStore} from '../lib/tester/store'
 import {createTesterApi} from '../lib/tester/api'
-import {scoreBoardCast} from '../lib/tester/board-judge'
 import {starterCatalogue} from '../lib/tester/starter-catalogue'
 import type {Catalogue,Challenge} from '../lib/tester/model'
 
@@ -14,17 +13,15 @@ const challenge:Challenge={id:'partial-test',title:'An ensemble',season:'First s
 const actors=starterCatalogue.actors.slice(0,3)
 const cat:Catalogue={challenges:[challenge],actors,pools:{[challenge.id]:actors.map(a=>a.id)}}
 const partial={challengeId:challenge.id,roleIds:['partner'],picks:[actors[0].id],pitch:'A quiet choice.',publish:true}
-function setup(judge?:typeof scoreBoardCast){
+function setup(){
  const store=new TesterStore(':memory:')
- let calls=0
- const scorer:typeof scoreBoardCast=judge||((s,c)=>scoreBoardCast(s,c,async()=>{calls++;return {scores:{best:78,hear:84},cost:0}}))
- const handle=createTesterApi(store,async()=>cat,async slug=>({...challenge,id:'free:'+slug,pool:'all'}),async()=>cat,async()=>[challenge],scorer)
+ const handle=createTesterApi(store,async()=>cat,async slug=>({...challenge,id:'free:'+slug,pool:'all'}),async()=>cat,async()=>[challenge])
  const post=(action:string,body:unknown,cookie='',origin='https://release.test')=>handle(new Request('https://release.test/api/preview/'+action,{method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify(body)}))
  const get=(action:string,cookie='')=>handle(new Request('https://release.test/api/preview/'+action,{headers:{cookie}}))
- return {store,post,get,calls:()=>calls}
+ return {store,post,get,calls:()=>store.db.prepare('SELECT COUNT(*) AS n FROM feedback').get()!.n}
 }
 
-test('a guest can share and rate a partial cast, reuse its link and read it without signing in',async()=>{
+test('a guest can share a partial cast without requesting a score, reuse its link and read it without signing in',async()=>{
  const {store,post,get,calls}=setup()
  try{
   const response=await post('save',partial)
@@ -32,17 +29,17 @@ test('a guest can share and rate a partial cast, reuse its link and read it with
   const header=response.headers.get('set-cookie')!
   assert.match(header,/^wl_guest_session=/);assert.match(header,/HttpOnly; SameSite=Strict/);assert.match(header,/; Secure$/)
   const cookie=header.split(';')[0],first=await response.json()
-  assert.equal(first.judging,'ready');assert.deepEqual(first.cast.scores,{best:78,hear:84})
+  assert.equal(first.judging,undefined);assert.equal(first.cast.scores,undefined)
   assert.equal(first.cast.username,'Guest caster');assert.equal(first.cast.published,true)
   assert.equal(first.cast.snapshot.challenge.roles[0].id,'partner')
   assert.equal(first.cast.snapshot.rosterRoles.length,3)
   assert.deepEqual(await (await get('me',cookie)).json(),{user:null})
   const repeated=await (await post('save',partial,cookie)).json()
-  assert.equal(repeated.cast.id,first.cast.id);assert.equal(calls(),1)
+  assert.equal(repeated.cast.id,first.cast.id);assert.equal(calls(),0)
   const other=await (await post('save',{...partial,roleIds:['rival']},cookie)).json()
-  assert.notEqual(other.cast.id,first.cast.id);assert.equal(calls(),2)
+  assert.notEqual(other.cast.id,first.cast.id);assert.equal(calls(),0)
   const publicRead=await (await get('cast?id='+first.cast.id)).json()
-  assert.deepEqual(publicRead.cast.scores,{best:78,hear:84})
+  assert.equal(publicRead.cast.scores,undefined)
   assert.equal(publicRead.cast.snapshot.actors[0].id,actors[0].id)
   const text=await (await post('export-analysis',partial)).text()
   assert.match(text,/Partner/);assert.ok(text.includes(actors[0].name));assert.doesNotMatch(text,/1\. Lead/)
@@ -81,22 +78,22 @@ test('invalid and cross-origin shares create no guest identities or paid request
  }finally{store.close()}
 })
 
-test('partial custom and open-film casts receive scores and retain all original roles',async()=>{
+test('partial custom and open-film casts retain their roles when shared without scoring',async()=>{
  const {store,post,get}=setup()
  try{
   const custom={challengeId:'custom',custom:{title:'An original show',kind:'show',roles:['Lead','Partner','Rival']},roleIds:['r2'],picks:[actors[0].id],pitch:'',publish:true}
   const response=await post('save',custom),shared=await response.json()
-  assert.equal(response.status,200);assert.equal(shared.judging,'ready')
+  assert.equal(response.status,200);assert.equal(shared.judging,undefined)
   assert.equal(shared.cast.snapshot.challenge.roles[0].name,'Partner')
   assert.deepEqual(shared.cast.snapshot.rosterRoles.map((r:{name:string})=>r.name),['Lead','Partner','Rival'])
   const film=await (await post('save',{...partial,challengeId:'free:film'},response.headers.get('set-cookie')!.split(';')[0])).json()
-  assert.deepEqual(film.cast.scores,{best:78,hear:84})
+  assert.equal(film.cast.scores,undefined)
   const owner=await store.register('owner','password for tests'),cookie='wl_tester_session='+store.session(owner)
   const privateCast=await (await post('save',{...custom,publish:false},cookie)).json()
   assert.equal((await get('cast?id='+privateCast.cast.id)).status,404)
   const published=await post('publish',{id:privateCast.cast.id},cookie)
   assert.equal(published.status,200)
-  const body=await published.json();assert.equal(body.cast.id,privateCast.cast.id);assert.deepEqual(body.cast.scores,{best:78,hear:84})
+  const body=await published.json();assert.equal(body.cast.id,privateCast.cast.id);assert.equal(body.cast.scores,undefined)
  }finally{store.close()}
 })
 
@@ -110,10 +107,11 @@ test('clearing guest cookies cannot bypass the sharing rate limit',async()=>{
 })
 
 test('a shared link remains usable when the rating budget is exhausted',async()=>{
- const {store,post,get}=setup(async()=>{throw new StoreError('The daily AI budget has been reached.',429)})
+ const {store,post,get}=setup()
+ store.db.prepare("INSERT INTO feedback(key,status,created_at,day,reserved,model) VALUES('old','pending',datetime('now'),date('now'),2,'test')").run()
  try{
   const response=await post('save',partial),body=await response.json()
-  assert.equal(response.status,200);assert.equal(body.judging,'budget');assert.equal(body.cast.scores,null)
+  assert.equal(response.status,200);assert.equal(body.judging,undefined);assert.equal(body.cast.scores,undefined)
   assert.ok(response.headers.get('set-cookie'))
   assert.equal((await get('cast?id='+body.cast.id)).status,200)
  }finally{store.close()}

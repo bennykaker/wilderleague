@@ -27,9 +27,7 @@
 .top-pick { display:flex; align-items:center; gap:14px; }
 .top-pick strong { font-size:19px; }
 .tester .top-headshot { width:68px; height:86px; flex:none; object-fit:cover; object-position:center 24%; border-radius:5px; }
-.role-ballot { display:flex; gap:6px; margin-top:7px; }
-.tester .role-ballot button { min-height:42px; min-width:56px; padding:6px; font-size:15px; font-variant-numeric:tabular-nums; }
-.tester .role-ballot [aria-pressed=true] { background:#4e325f; border-color:var(--lavender); }
+.top-pick .vote-widget { margin-top:7px; }
 .next-pick { display:flex; gap:8px; flex-wrap:wrap; align-items:baseline; justify-content:space-between; margin-top:auto; }
 .next-pick small { color:var(--muted); }
 .tester .nominate,.tester .auth-switch { padding:5px 0; border:0; color:var(--lavender); text-decoration:underline; text-underline-offset:4px; }
@@ -52,3 +50,4 @@
 .tester .hear-pitch { margin:17px 0; }
 .hear-grid article>a { margin-top:auto; }
 @media(max-width:760px){.hear-grid{grid-template-columns:1fr}.property-search{max-width:none}.top-lineup{gap:10px}.tester.cast-pages .splash-layout{padding-inline:18px}}
+.shared-lineup{margin:20px 0}.shared-lineup p{display:grid;grid-template-columns:minmax(120px,1fr) 2fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule)}.shared-lineup strong{color:var(--lavender)}

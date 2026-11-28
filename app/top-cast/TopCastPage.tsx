@@ -1,10 +1,11 @@
 'use client'
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
+import VoteButtons from '../tester/VoteButtons'
 import MemberSignIn from '../tester/MemberSignIn'
 import ActorPortrait from '../tester/ActorPortrait'
 import {useCastingResource} from '../tester/useCastingResource'
 import {roleKey} from '../../lib/tester/suggestions'
-import {replacementMargin,type Board,type Direction,type Slot} from '../../lib/top-cast/model'
+import {replacementMargin,type Board,type Direction} from '../../lib/top-cast/model'
 import type {LibraryTitle,TesterActor} from '../../lib/tester/model'
 
 type RequestBody={kind:'vote'|'nominate';role:string;actor:string;direction?:Direction}
@@ -52,22 +53,28 @@ export default function TopCastPage({slug}:{slug:string}){
     }).catch(err=>{if(!controller.signal.aborted)setError(err.message)})
     return ()=>controller.abort()
   },[endpoint,reload])
-  async function send(body:RequestBody,afterLogin=false){
-    if(busy)return
-    if(!board?.signedIn&&!afterLogin){setPending(body);return}
-    setBusy(body.role);setNotice('')
-    try{
-      const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-      const result=await res.json()
-      if(res.status===401){setPending(body);return}
-      if(result.board)setBoard(result.board)
-      if(!res.ok)throw Error(result.error||result.message||'Please try again.')
-      if(body.kind==='nominate'){setNomRole('');setActorQuery('')}
-      setNotice(result.message|| (body.direction===0?'Vote removed.':'Vote saved.'))
-    }catch(err){setNotice(err instanceof Error?err.message:'Please try again.')}finally{setBusy('')}
-  }
-  function vote(slot:Slot,direction:Direction){
-    if(slot.actor)void send({kind:'vote',role:slot.id,actor:slot.actor.id,direction:slot.mine===direction?0:direction})
+  // Mutations return a full lineup, including promotions. Apply them in the user's click order.
+  const writes=useRef<Promise<void>>(Promise.resolve())
+  function send(body:RequestBody,afterLogin=false):Promise<void>{
+    if(!board?.signedIn&&!afterLogin){setPending(body);return Promise.resolve()}
+    const write=writes.current.then(async()=>{
+      setNotice('')
+      if(body.kind==='nominate')setBusy(body.role)
+      try{
+        const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+        const result=await res.json()
+        if(res.status===401){setPending(body);return}
+        if(result.board)setBoard(result.board)
+        if(!res.ok)throw Error(result.error||result.message||'Your vote could not be saved. Try again.')
+        if(body.kind==='nominate'){setNomRole('');setActorQuery('')}
+        if(result.message)setNotice(result.message)
+      }catch(err){
+        setNotice(err instanceof Error?err.message:'Please try again.')
+        throw err
+      }finally{if(body.kind==='nominate')setBusy('')}
+    })
+    writes.current=write.catch(()=>{})
+    return write
   }
   const roles=(board?.roles??[]).filter(role=>roleKey(role.name).includes(roleKey(searchRole)))
   const names=actorQuery.trim()?(directory.value??[]).filter(a=>roleKey(a.name).includes(roleKey(actorQuery))).slice(0,8):[]
@@ -83,21 +90,19 @@ export default function TopCastPage({slug}:{slug:string}){
         <h3>{slot.name}</h3>
         <div className="top-pick">{slot.actor?<><ActorPortrait name={slot.actor.name} src={slot.actor.image} className="top-headshot"/><div>
           <strong>{slot.actor.name}</strong>
-          <div className="role-ballot">
-            <button disabled={!!busy} aria-pressed={slot.mine===1} aria-label={'Upvote '+slot.actor.name+' as '+slot.name} onClick={()=>vote(slot,1)}>▲ <span>{slot.up}</span></button>
-            <button disabled={!!busy} aria-pressed={slot.mine===-1} aria-label={'Downvote '+slot.actor.name+' as '+slot.name} onClick={()=>vote(slot,-1)}>▼ <span>{slot.down}</span></button>
-          </div>
+          <VoteButtons key={slot.actor.id} label={slot.actor.name+' as '+slot.name} tally={slot}
+            onVote={direction=>send({kind:'vote',role:slot.id,actor:slot.actor!.id,direction})}/>
         </div></>:<p>Open role. Nominate the first actor.</p>}</div>
         <div className="next-pick">{slot.next&&<small>Up next · {slot.next.name}</small>}
           <button className="nominate" aria-expanded={nomRole===slot.id} onClick={()=>{setNomRole(n=>n===slot.id?'':slot.id);setActorQuery('')}}>{nomRole===slot.id?'Close nominations':'Nominate an actor'}</button>
         </div>
         {nomRole===slot.id&&<div className="nomination-search"><label>Find an actor for {slot.name}<input type="search" autoFocus value={actorQuery} onChange={e=>setActorQuery(e.target.value)}/></label>
-          {directory.failed?<button onClick={directory.retry}>Retry actor search</button>:!directory.value?<small>Loading actors…</small>:actorQuery.trim()&&!names.length?<small>No matching actors.</small>:names.map(a=><button disabled={!!busy} key={a.id} onClick={()=>send({kind:'nominate',role:slot.id,actor:a.id})}>{a.name}</button>)}
+          {directory.failed?<button onClick={directory.retry}>Retry actor search</button>:!directory.value?<small>Loading actors…</small>:actorQuery.trim()&&!names.length?<small>No matching actors.</small>:names.map(a=><button disabled={!!busy} key={a.id} onClick={()=>void send({kind:'nominate',role:slot.id,actor:a.id}).catch(()=>{})}>{a.name}</button>)}
         </div>}
       </article>)}</div>
       {!roles.length&&<p>No matching characters.</p>}
       {roles.length>limit&&<button className="more-roles" onClick={()=>setLimit(n=>n+12)}>Show more characters</button>}
     </section>}
-    {pending&&<MemberSignIn title="Sign in to Top Cast" close={()=>setPending(null)} done={()=>{const action=pending;setPending(null);setBoard(b=>b?{...b,signedIn:true}:b);void send(action,true)}}/>}
+    {pending&&<MemberSignIn title="Sign in to Top Cast" close={()=>setPending(null)} done={()=>{const action=pending;setPending(null);setBoard(b=>b?{...b,signedIn:true}:b);void send(action,true).catch(()=>{})}}/>}
   </>
 }
