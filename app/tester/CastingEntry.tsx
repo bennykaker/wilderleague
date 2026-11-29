@@ -136,7 +136,7 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
               <span><strong>Casting</strong><small>Enter the casting room</small></span><span aria-hidden="true">→</span>
             </button>
             <a href="/weekly-challenges" className="welcome-action">
-              <strong>Challenge</strong><span aria-hidden="true">→</span>
+              <span><strong>Challenge</strong><small>Casting with a restriction. Mad Men but British. That sort of thing.</small></span><span aria-hidden="true">→</span>
             </a>
           </div>
           <label className="splash-preference"><input type="checkbox" checked={hideSplash} onChange={e=>rememberPreference(e.target.checked)}/>Don’t show this to me again</label>
