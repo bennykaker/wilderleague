@@ -5,7 +5,6 @@ import CastingLibrary, {initialPicker} from './CastingLibrary'
 import TesterApp from './TesterApp'
 import CastingTutorial from './CastingTutorial'
 import ExampleCasts, {BookExampleCast} from './ExampleCasts'
-import ActorPortrait from './ActorPortrait'
 import {CastingTip,CastingTipsProvider} from './CastingTips'
 import {literaryTitles} from '../../lib/tester/books'
 import {starterCatalogue} from '../../lib/tester/starter-catalogue'
@@ -14,13 +13,6 @@ import {useCastingResource} from './useCastingResource'
 type Room = 'library'|'guided'
 type Screen = 'starting'|'welcome'|'picker'|'tutorial'|'room'
 const hideSplashKey = 'wilderleague:hide-splash'
-
-const welcomeCast = [
-  {actor:'Will Sasso', role:'Ron Swanson', photo:'4F8p9Dg32WJl12ras7CzQzLFy2i'},
-  {actor:'Tatiana Maslany', role:'Leslie Knope', photo:'x8lBkm9CBJbIlLpqjEwkQydZ2or'},
-  {actor:'Ryan Gosling', role:'Sam Vimes', photo:'k50021gkK92Lx6m99pBy6FUOvNf'},
-  {actor:'Theo James', role:'Rhysand', photo:'lSC4cMhcQeCjPFkK6qCjSGDSeR3'},
-]
 
 function readDirectory(body:unknown) {
   const directory=body as Catalogue
@@ -139,12 +131,6 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
           <BookExampleCast/>
         </div>
         <div className="welcome-showcase">
-          <div className="welcome-portraits" role="group" aria-label="Possible casting choices">
-            {welcomeCast.map(({actor,role,photo})=><figure key={actor}>
-              <ActorPortrait name={actor} src={'/actor-portraits/'+photo+'.webp'} className="welcome-photo" eager/>
-              <figcaption><strong>{actor}</strong><span>as {role}?</span></figcaption>
-            </figure>)}
-          </div>
           <ExampleCasts openTitle={slug=>selectPath('expert',slug)}/>
           <div className="splash-paths" role="group" aria-label="Welcome options">
             <CastingTip target="entry" heading="Ready to cast?" message="Take the quick tutorial or go straight to the casting room." prefer="right"/>
