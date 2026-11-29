@@ -29,7 +29,7 @@ export function TipsToggle() {
     onClick={()=>change(!enabled)}><span aria-hidden="true">?</span> Casting tips</button>
 }
 
-type Target = 'entry'|'format'|'search'|'title'|'role'|'actor'|'slot'|'review'|SearchTarget
+type Target = 'format'|'search'|'title'|'role'|'actor'|'slot'|'review'|SearchTarget
 type Side = 'above'|'below'|'right'
 
 export function CastingTip({target,heading,message,prefer='above',onDismiss}:{
@@ -74,8 +74,6 @@ export function CastingTip({target,heading,message,prefer='above',onDismiss}:{
         hide()
         return
       }
-      // Keep the welcome instructions clear of the last paragraph in the balloon.
-      if (target==='entry' && rect.bottom+bh/2+margin>height) {hide();return}
       const roomRight=width-rect.right-gap-margin>=bw
       const roomAbove=rect.top-gap-margin>=bh
       const roomBelow=height-rect.bottom-gap-margin>=bh

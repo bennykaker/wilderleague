@@ -17,8 +17,6 @@
 .tester .welcome-balloon .welcome-copy p { color:#362b39; }
 .tester .welcome-balloon .welcome-copy p:last-child { margin-bottom:0; }
 .tester .welcome-balloon .welcome-copy strong { color:#633188; }
-.tester .splash-paths { margin-top:26px; }
-.tester .splash-choices { width:fit-content; max-width:100%; }
 
 .library-title-row { display:flex; gap:10px 18px; flex-wrap:wrap; align-items:center; margin-bottom:18px; }
 .tester .library-title-row #library-heading { margin-bottom:0; }
@@ -87,7 +85,6 @@
     left:15%; top:100%; width:36px; height:23px; clip-path:polygon(0 0,10% 100%,100% 0);
   }
   .welcome-balloon::after { margin-top:-1px; }
-  .tester .splash-paths { margin-top:32px; }
 }
 @media (max-width:550px) {
   .tester .primary-formats { width:100%; }

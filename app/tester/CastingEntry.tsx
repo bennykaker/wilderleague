@@ -5,7 +5,7 @@ import CastingLibrary, {initialPicker} from './CastingLibrary'
 import TesterApp from './TesterApp'
 import CastingTutorial from './CastingTutorial'
 import ExampleCasts, {BookExampleCast} from './ExampleCasts'
-import {CastingTip,CastingTipsProvider} from './CastingTips'
+import {CastingTipsProvider} from './CastingTips'
 import {literaryTitles} from '../../lib/tester/books'
 import {starterCatalogue} from '../../lib/tester/starter-catalogue'
 import {useCastingResource} from './useCastingResource'
@@ -113,34 +113,36 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
 
   if (screen==='starting') return <div className="splash-boot" aria-label="Opening WilderLeague" aria-busy="true"/>
   if (screen==='welcome') return <div className="tester wl-splash">
-    <main className="splash-layout">
+    <main className="splash-layout welcome-layout">
       <nav className="welcome-account" aria-label="Member navigation"><a href="/account">Account</a></nav>
       <section className="welcome-feature" aria-labelledby="welcome-title">
-        <div className="welcome-story">
-          <div className="welcome-balloon">
-            <h1 id="welcome-title"><span>Welcome to </span>Wilder League.</h1>
-            <p className="welcome-lede">Hello, fellow film and book people. I made a game for us.</p>
-            <div className="welcome-copy">
-              <p>The idea is that you pick an old movie and recast it with actors you think could do a better job.</p>
-              <p>Or maybe do a recast with constraints, like recasting <em>Parks &amp; Rec</em> with Canadian actors (Will Sasso as Ron Swanson? Tatiana Maslany as Leslie Knope?). Or recast <em>The West Wing</em> with actors from the Chuck Lorre Cinematic Universe.</p>
-              <p>For the book nerds, you can cast that novel with actors. Ryan Gosling as Sam Vimes from <em>Guards! Guards!</em>? Is Theo James as Rhysand just too obvious?</p>
-              <p>So. You pick your cast. And post it to your favourite feed.</p>
-            </div>
-            <a href="/weekly-challenges" className="entry-next" aria-label="Next: Weekly Challenges">Next<span>Weekly Challenges</span></a>
-          </div>
-          <BookExampleCast/>
-        </div>
-        <div className="welcome-showcase">
-          <ExampleCasts openTitle={slug=>selectPath('expert',slug)}/>
-          <div className="splash-paths" role="group" aria-label="Welcome options">
-            <CastingTip target="entry" heading="Ready to cast?" message="Take the quick tutorial or go straight to the casting room." prefer="right"/>
-            <div className="splash-choices" data-casting-tip="entry">
-              <button className="splash-new" onClick={()=>selectPath('new')}>New here<small>Take the quick tutorial</small></button>
-              <button className="splash-expert" onClick={()=>selectPath('expert')}>Expert Caster<small>Enter the casting room</small></button>
-            </div>
-            <label className="splash-preference"><input type="checkbox" checked={hideSplash} onChange={e=>rememberPreference(e.target.checked)}/>Don’t show this to me again</label>
+        <div className="welcome-story welcome-balloon">
+          <h1 id="welcome-title"><span>Welcome to </span>Wilder League.</h1>
+          <p className="welcome-lede">Hello, fellow film and book people. I made a game for us.</p>
+          <div className="welcome-copy">
+            <p>The idea is that you pick an old movie and recast it with actors you think could do a better job.</p>
+            <p>Or maybe do a recast with constraints, like recasting <em>Parks &amp; Rec</em> with Canadian actors (Will Sasso as Ron Swanson? Tatiana Maslany as Leslie Knope?). Or recast <em>The West Wing</em> with actors from the Chuck Lorre Cinematic Universe.</p>
+            <p>For the book nerds, you can cast that novel with actors. Ryan Gosling as Sam Vimes from <em>Guards! Guards!</em>? Is Theo James as Rhysand just too obvious?</p>
+            <p>So. You pick your cast. And post it to your favourite feed.</p>
           </div>
         </div>
+        <section className="splash-paths" aria-labelledby="welcome-paths-title">
+          <h2 id="welcome-paths-title">Ready to cast?</h2>
+          <div className="splash-choices">
+            <a href="/weekly-challenges" className="welcome-action welcome-next" aria-label="Next: Weekly Challenges">
+              <span><small>Next</small><strong>Weekly Challenges</strong></span><span aria-hidden="true">→</span>
+            </a>
+            <button type="button" className="welcome-action" onClick={()=>selectPath('new')}>
+              <span><strong>New here</strong><small>Take the quick tutorial</small></span><span aria-hidden="true">→</span>
+            </button>
+            <button type="button" className="welcome-action" onClick={()=>selectPath('expert')}>
+              <span><strong>Expert Caster</strong><small>Enter the casting room</small></span><span aria-hidden="true">→</span>
+            </button>
+          </div>
+          <label className="splash-preference"><input type="checkbox" checked={hideSplash} onChange={e=>rememberPreference(e.target.checked)}/>Don’t show this to me again</label>
+        </section>
+        <BookExampleCast/>
+        <ExampleCasts openTitle={slug=>selectPath('expert',slug)}/>
       </section>
     </main>
   </div>
