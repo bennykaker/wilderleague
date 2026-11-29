@@ -129,15 +129,15 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
         <section className="splash-paths" aria-labelledby="welcome-paths-title">
           <h2 id="welcome-paths-title">Ready to cast?</h2>
           <div className="splash-choices">
-            <a href="/weekly-challenges" className="welcome-action welcome-next" aria-label="Next: Weekly Challenges">
-              <span><small>Next</small><strong>Weekly Challenges</strong></span><span aria-hidden="true">→</span>
-            </a>
             <button type="button" className="welcome-action" onClick={()=>selectPath('new')}>
               <span><strong>New here</strong><small>Take the quick tutorial</small></span><span aria-hidden="true">→</span>
             </button>
             <button type="button" className="welcome-action" onClick={()=>selectPath('expert')}>
-              <span><strong>Expert Caster</strong><small>Enter the casting room</small></span><span aria-hidden="true">→</span>
+              <span><strong>Casting</strong><small>Enter the casting room</small></span><span aria-hidden="true">→</span>
             </button>
+            <a href="/weekly-challenges" className="welcome-action welcome-next">
+              <strong>Challenge</strong><span aria-hidden="true">→</span>
+            </a>
           </div>
           <label className="splash-preference"><input type="checkbox" checked={hideSplash} onChange={e=>rememberPreference(e.target.checked)}/>Don’t show this to me again</label>
         </section>
