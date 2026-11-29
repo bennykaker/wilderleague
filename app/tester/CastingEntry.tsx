@@ -138,6 +138,9 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
             <a href="/weekly-challenges" className="welcome-action">
               <span><strong>Challenge</strong><small>Casting with a restriction. Mad Men but British. That sort of thing.</small></span><span aria-hidden="true">→</span>
             </a>
+            <a href="/rate-casts" className="welcome-action">
+              <span><strong>Rate Other Casts</strong><small>Two casts. Which one would you watch?</small></span><span aria-hidden="true">→</span>
+            </a>
           </div>
           <label className="splash-preference"><input type="checkbox" checked={hideSplash} onChange={e=>rememberPreference(e.target.checked)}/>Don’t show this to me again</label>
         </section>
@@ -149,7 +152,7 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
 
   if (screen==='picker') return <div className="tester wl-splash">
     <main className="splash-layout">
-      <nav className="cast-discovery" aria-label="Casting pages"><a className="entry-back" href="/weekly-challenges">Back to weekly challenges</a><a className="entry-back" href="/account">Account</a></nav>
+      <nav className="cast-discovery" aria-label="Casting pages"><a className="entry-back" href="/weekly-challenges">Back to weekly challenges</a><a className="entry-back" href="/rate-casts">Rate Other Casts</a><a className="entry-back" href="/account">Account</a></nav>
       <CastingLibrary {...picker} titles={data.titles||[]} busy={false}
         open={slug=>location.assign('/?title='+encodeURIComponent(slug))}/>
     </main>

@@ -1,3 +1,4 @@
+import {openMatch,recordRating,bestCastRoom} from '../competition/service'
 import {clientAddress} from './client-address'
 import {fitsEditorialCast} from './editorial-casting'
 import {challengeActorIds} from './casting-pool'
@@ -38,7 +39,10 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
    // Catalogue books can also have database-backed rosters.
    try {return await resolveTitle(slug)} catch {return}
   }
+  const guestId=async()=>(await store.guest(token(req,GUEST_COOKIE)))?.id??''
   if(req.method==='GET'){
+   if(action==='rate-casts')return json(await openMatch(store,user?.id??'',await guestId(),directory))
+   if(action==='best-cast-room')return json(await bestCastRoom(store))
    if(action==='title'){try{return json({challenge:await resolveTitle(url.searchParams.get('slug')||'')})}catch(e){throw new StoreError((e as Error).message,404)}}
    if(action==='trophy-room'){
     const name=url.searchParams.get('member')||requireUser().username
@@ -84,6 +88,11 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
   // This local preview is not behind a trusted proxy. Ignore caller-supplied IP headers.
   const visitor=store instanceof HostedStore?(clientAddress(req)):'local-preview'
   const cookie=(value:string,age:number,name=COOKIE)=>`${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${url.protocol==='https:'?'; Secure':''}`
+  if(action==='rate-casts'){
+   const member=requireUser()
+   await store.limit('match-vote:'+member.id,120,60000)
+   return json(await recordRating(store,member.id,await guestId(),body))
+  }
   if(action==='register'||action==='login'){
    await store.limit('auth:'+visitor,30,15*60000)
    if(action==='register')await store.limit('register:'+visitor,15,3600000)

@@ -1,7 +1,9 @@
+import {castBallot,initializeBallots} from '../competition/ballot'
 import {reactions,weekOf,type Command,type Entry,type Pair,type Reply,type Receipt} from './model'
 import type {Query} from '../top-cast/ballot'
 
 export function initialize(q:Query){
+  initializeBallots(q)
   q('CREATE TABLE IF NOT EXISTS arenas(id TEXT PRIMARY KEY,title TEXT NOT NULL,label TEXT NOT NULL)')
   q('CREATE TABLE IF NOT EXISTS entries(id TEXT PRIMARY KEY,arena TEXT NOT NULL,owner TEXT NOT NULL,name TEXT NOT NULL,lineup TEXT NOT NULL)')
   q('CREATE INDEX IF NOT EXISTS entries_arena ON entries(arena,owner)')
@@ -20,6 +22,7 @@ function shuffle<T>(items:T[],random:()=>number){
 
 // All reads and writes for a command share one SQLite transaction.
 export function play(q:Query,cmd:Command,now=new Date(),random=Math.random):Reply{
+  if(cmd.kind==='ratings')return castBallot(q,cmd.action,now.getTime())
   const week=weekOf(now)
   if(cmd.kind==='list')return {arenas:q('SELECT id,title,label FROM arenas ORDER BY title,label').map(r=>({id:String(r.id),title:String(r.title),label:String(r.label)}))}
   if(cmd.kind==='ready')return {ready:!!q('SELECT id FROM arenas WHERE id=?',cmd.arena).length}

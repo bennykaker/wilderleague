@@ -1,3 +1,4 @@
+import type {Candidate} from '../competition/model'
 import {houseId,weeklySource} from './board-programme'
 import starters from '../../data/featured-starters.json'
 import {fitsEditorialCast,reviewedPicks} from './editorial-casting'
@@ -10,7 +11,7 @@ import {randomBytes,randomUUID,createHash,scrypt as scryptCallback,timingSafeEqu
 import {promisify} from 'node:util'
 import {castFingerprint,checkTrophyCursor,newMemberId,privateCopyFingerprint,StoreError,trophyCast,trophyMember,trophyPageSize,type TrophyCursor} from './store'
 import type {CastRecord,CastSnapshot,User} from './model'
-import {isGuestUsername,publicCastRecord} from './guest'
+import {isGuestUsername,publicCasterName,publicCastRecord} from './guest'
 const scrypt=promisify(scryptCallback),hash=(s:string)=>createHash('sha256').update(s).digest('hex')
 export class HostedStore{
  readonly hosted=true
@@ -69,6 +70,24 @@ export class HostedStore{
   if(error)throw new StoreError('Cast history could not be loaded.',503)
   const casts=data.slice(0,trophyPageSize).map(row=>trophyCast(row.id,row.challenge_id,row.created_at,row.published,row.snapshot))
   return {member,casts,more:data.length>trophyPageSize}
+ }
+ async competitionCandidates():Promise<Candidate[]>{
+  const candidates:Candidate[]=[]
+  const size=500
+  let after=''
+  for(;;){
+   let query=this.client.from('wl_beta_casts').select('id,user_id,challenge_id,title:snapshot->challenge->>title,season:snapshot->challenge->>season,account:wl_beta_users!wl_beta_casts_user_id_fkey(username)')
+    .eq('published',true).order('id').limit(size)
+   if(after)query=query.gt('id',after)
+   const {data,error}=await query
+   if(error)throw new StoreError('Public casts could not be loaded.',503)
+   for(const row of data){
+    const account=Array.isArray(row.account)?row.account[0]:row.account
+    candidates.push({id:row.id,owner:row.user_id,challenge:row.challenge_id,title:String(row.title),season:String(row.season??''),name:publicCasterName(account.username)})
+   }
+   if(data.length<size)return candidates
+   after=data[data.length-1].id
+  }
  }
  async board(challengeId:string,category:BoardCategory,viewer=''):Promise<CastRecord[]>{
   const candidates:{id:string;created_at:string;up:number;down:number}[]=[]

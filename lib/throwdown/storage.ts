@@ -10,9 +10,9 @@ declare global {interface CloudflareEnv {THROWDOWN:{getByName(name:string):{fetc
 export async function throwdown(cmd:Command):Promise<Reply>{
   let result:Reply
   if(process.env.WL_CLOUDFLARE==='1'){
-    const stub=getCloudflareContext().env.THROWDOWN.getByName('wilder-league')
+    const stub=getCloudflareContext().env.THROWDOWN.getByName(cmd.kind==='ratings'?'cast-ratings':'wilder-league')
     const res=await stub.fetch(new Request('https://throwdown.internal/game',{method:'POST',body:JSON.stringify(cmd)}))
-    if(!res.ok)throw new StoreError('Throwdown voting is temporarily unavailable.',503)
+    if(!res.ok)throw new StoreError('Voting is temporarily unavailable.',503)
     result=await res.json()
   }else{
     const {DatabaseSync}:typeof import('node:sqlite')=require('node:sqlite')

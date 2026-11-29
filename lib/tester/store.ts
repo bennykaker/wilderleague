@@ -1,3 +1,4 @@
+import type {Candidate} from '../competition/model'
 import type {DatabaseSync} from 'node:sqlite'
 import {randomBytes,randomUUID,createHash,scrypt as scryptCallback,timingSafeEqual} from 'node:crypto'
 import {promisify} from 'node:util'
@@ -127,6 +128,12 @@ export class TesterStore{
    ORDER BY created_at DESC,id DESC LIMIT ?`).all(member.id,...(before?[before.at,before.id]:[]),trophyPageSize+1)
   const casts=rows.slice(0,trophyPageSize).map(r=>trophyCast(String(r.id),String(r.challenge_id),String(r.created_at),!!r.published,JSON.parse(String(r.snapshot))))
   return {member,casts,more:rows.length>trophyPageSize}
+ }
+ competitionCandidates():Candidate[]{
+  const rows=this.db.prepare(`SELECT c.id,c.user_id,c.challenge_id,u.username,
+    json_extract(c.snapshot,'$.challenge.title') AS title,json_extract(c.snapshot,'$.challenge.season') AS season
+    FROM casts c JOIN users u ON u.id=c.user_id WHERE c.published=1`).all()
+  return rows.map(r=>({id:String(r.id),owner:String(r.user_id),challenge:String(r.challenge_id),name:publicCasterName(String(r.username)),title:String(r.title),season:String(r.season??'')}))
  }
  board(challengeId:string, category:BoardCategory, viewer=''):CastRecord[] {
   const entries=this.db.prepare(`

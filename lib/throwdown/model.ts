@@ -1,3 +1,4 @@
+import type {BallotAction,BallotReply} from '../competition/model'
 export type Pick = {role:string;actor:string;image:string}
 export type Lineup = {id:string;picks:Pick[];pitch:string}
 export type Entry = Lineup & {name:string;house:boolean}
@@ -17,6 +18,7 @@ export function weekOf(now:Date){
   return monday.toISOString().slice(0,10)
 }
 export type Command =
+  | {kind:'ratings'; action:BallotAction}
   | {kind:'list'}
   | {kind:'ready';arena:string}
   | {kind:'seed';arena:Arena;houses:Lineup[]}
@@ -25,4 +27,4 @@ export type Command =
   | {kind:'vote';id:string;member:string;choice:string}
   | {kind:'react';id:string;member:string;emoji:string}
   | {kind:'record';owner:string;ids:string[]}
-export type Reply = {error?:string;status?:number;arenas?:Arena[];ready?:boolean;pair?:Pair|null;receipt?:Receipt;record?:RecordLine;awards?:Award[];entered?:string[]}
+export type Reply = BallotReply & {error?:string;status?:number;arenas?:Arena[];ready?:boolean;pair?:Pair|null;receipt?:Receipt;record?:RecordLine;awards?:Award[];entered?:string[]}
