@@ -1284,7 +1284,6 @@ CATEGORY_B_3: [Actor Name] | [One sentence: the creative logic] | [What would ne
               {([
                 { label: 'Greenlight', value: scoreResult.green_light_score, color: scoreResult.green_light_score >= 70 ? '#22c55e' : scoreResult.green_light_score >= 40 ? '#f59e0b' : '#ef4444' },
                 { label: 'Quality',   value: scoreResult.quality_score,      color: scoreResult.quality_score >= 70      ? '#3b82f6' : scoreResult.quality_score >= 40      ? '#f59e0b' : '#ef4444' },
-                { label: 'Hear Me Out', value: scoreResult.hear_me_out_score, color: scoreResult.hear_me_out_score >= 70 ? '#a855f7' : scoreResult.hear_me_out_score >= 40  ? '#f97316' : '#6b7280' },
               ] as { label: string; value: number; color: string }[]).map(s => (
                 <div key={s.label} style={{ flex: 1, textAlign: 'center' }}>
                   <div style={{ fontSize: '11px', color: '#52525b', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '6px' }}>{s.label}</div>
@@ -1297,7 +1296,6 @@ CATEGORY_B_3: [Actor Name] | [One sentence: the creative logic] | [What would ne
                 best_in_show:        { emoji: '🏆', label: 'Best in Show',            color: '#a78bfa' },
                 makable_unwatchable: { emoji: '💰', label: 'Makable but Unwatchable', color: '#f87171' },
                 genius_unmakable:    { emoji: '🧠', label: 'Genius but Unmakable',    color: '#a78bfa' },
-                hear_me_out:         { emoji: '🔮', label: 'Hear Me Out',             color: '#a855f7' },
               }
               const a = AWARD_META[scoreResult.award!]
               return a ? (
@@ -1668,7 +1666,6 @@ CATEGORY_B_3: [Actor Name] | [One sentence: the creative logic] | [What would ne
           {scoreResult && (
             <div style={{ display: 'flex', gap: '12px' }}>
               {[
-                { label: 'Hear Me Out', value: scoreResult.hear_me_out_score, color: '#a855f7' },
                 { label: 'Greenlight', value: scoreResult.green_light_score, color: '#22c55e' },
                 { label: 'Quality', value: scoreResult.quality_score, color: '#3b82f6' },
               ].map(s => (

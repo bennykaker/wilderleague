@@ -140,7 +140,7 @@ test('a book can be cast and saved when the general catalogue is unavailable',as
  }finally{store.db.close()}
 })
 
-test('book boards list shared casts per title with separate ballots and keep ordinary films off the boards',async()=>{
+test('book boards list shared casts per title with a single ballot and keep ordinary films off the boards',async()=>{
  const store=new TesterStore(':memory:')
  const book=literaryChallenge('book-terry-pratchett-guards-guards')!
  const other=literaryChallenge('book-rebecca-yarros-fourth-wing')!
@@ -170,13 +170,13 @@ test('book boards list shared casts per title with separate ballots and keep ord
    const shared=await (await post('save',{...input,publish:true},ownerCookie)).json()
    assert.equal(shared.cast.id,saved.cast.id)
    assert.equal(shared.judging,undefined)
-   const vote=await post('vote',{id:saved.cast.id,category:'hear',direction:1},readerCookie)
-   assert.equal(vote.status,200)
-   const best=await (await board(book.id,'best',readerCookie)).json()
-   const hear=await (await board(book.id,'hear',readerCookie)).json()
-   assert.equal(best.casts.length,1);assert.equal(hear.casts.length,1)
-   assert.deepEqual(best.casts[0].rating,{up:0,down:0,mine:0})
-   assert.deepEqual(hear.casts[0].rating,{up:1,down:0,mine:1})
+   assert.equal((await post('vote',{id:saved.cast.id,category:'hear',direction:1},readerCookie)).status,410)
+   assert.equal((await board(book.id,'hear',readerCookie)).status,410)
+   const previous=await (await board(book.id,'best',readerCookie)).json()
+   assert.deepEqual(previous.casts[0].rating,{up:0,down:0,mine:0})
+   assert.equal((await post('vote',{id:saved.cast.id,direction:1},readerCookie)).status,200)
+   const best=await (await handle(new Request('http://book.test/api/preview/board?challenge='+encodeURIComponent(book.id),{headers:{cookie:readerCookie}}))).json()
+   assert.deepEqual(best.casts[0].rating,{up:1,down:0,mine:1})
    assert.deepEqual((await (await board(other.id)).json()).casts,[])
    assert.equal((await board(databaseBook.id)).status,200)
    for(const id of [film.id,'custom','free:universe-discworld','free:book-invented']) assert.equal((await board(id)).status,400,id)

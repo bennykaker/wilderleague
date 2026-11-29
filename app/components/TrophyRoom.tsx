@@ -16,7 +16,6 @@ type SavedCast = {
   is_public: boolean
   ai_score: number | null
   quality_score: number | null
-  hear_me_out_score: number | null
   ai_summary: string | null
 }
 
@@ -171,7 +170,6 @@ function CastCard({ cast, onDelete, onUpdate }: {
           )}
           <ScoreBar label="Greenlight" value={cast.ai_score!} color={cast.ai_score! >= 70 ? '#22c55e' : cast.ai_score! >= 40 ? '#f59e0b' : '#ef4444'} />
           <ScoreBar label="Quality" value={cast.quality_score!} color={cast.quality_score! >= 70 ? '#3b82f6' : cast.quality_score! >= 40 ? '#f59e0b' : '#ef4444'} />
-          <ScoreBar label="Hear Me Out" value={cast.hear_me_out_score!} color={cast.hear_me_out_score! >= 70 ? '#a855f7' : cast.hear_me_out_score! >= 40 ? '#f97316' : '#6b7280'} />
         </div>
       )}
 

@@ -10,29 +10,23 @@ type Submission = {
   ai_summary: string
   green_light_score: number
   quality_score: number
-  hear_me_out_score: number
   award: string | null
 }
 
-type SortKey = 'green_light_score' | 'quality_score' | 'hear_me_out_score'
+type SortKey = 'green_light_score' | 'quality_score'
 
 const SORT_OPTIONS: { key: SortKey; label: string; color: string }[] = [
   { key: 'green_light_score', label: 'Greenlight', color: '#22c55e' },
   { key: 'quality_score',     label: 'Quality',    color: '#3b82f6' },
-  { key: 'hear_me_out_score', label: 'Hear Me Out', color: '#a855f7' },
 ]
 
 const AWARD_META: Record<string, { emoji: string; label: string; color: string }> = {
   best_in_show:        { emoji: '🏆', label: 'Best in Show',            color: '#a78bfa' },
   makable_unwatchable: { emoji: '💰', label: 'Makable but Unwatchable', color: '#f87171' },
   genius_unmakable:    { emoji: '🧠', label: 'Genius but Unmakable',    color: '#a78bfa' },
-  hear_me_out:         { emoji: '🔮', label: 'Hear Me Out',             color: '#a855f7' },
 }
 
 function scoreColor(value: number, key: SortKey) {
-  if (key === 'hear_me_out_score') {
-    return value >= 70 ? '#a855f7' : value >= 40 ? '#f97316' : '#6b7280'
-  }
   if (key === 'quality_score') {
     return value >= 70 ? '#3b82f6' : value >= 40 ? '#f59e0b' : '#ef4444'
   }

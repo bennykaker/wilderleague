@@ -35,7 +35,7 @@ export default function Landing({actors,onStart}:{actors:TesterActor[];onStart:(
   <section className="landing-how" aria-label="How it works">
    <div><span>01</span><h2>Pick your actors.</h2><p>Choose who plays each role. Go obvious, unexpected, or somewhere in between.</p></div>
    <div><span>02</span><h2>Make your case.</h2><p>Tell us what you see in the cast. A sentence is enough. You can skip this, too.</p></div>
-   <div><span>03</span><h2>See who agrees.</h2><p>Share your cast. Vote for the best choices and the ones that deserve a “hear me out.”</p></div>
+   <div><span>03</span><h2>See who agrees.</h2><p>Share your cast. Vote for the best choices.</p></div>
   </section>
   <section className="landing-next" aria-labelledby="landing-next-title">
    <div className="landing-section-head"><p className="eyebrow">START SMALL. THEN KEEP CASTING.</p><h2 id="landing-next-title">Three challenges to get you going.</h2><p>Each one gives you a little more room to play.</p></div>

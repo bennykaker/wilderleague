@@ -27,8 +27,8 @@ const lessons = [
   {
     clip:'share', label:'Save & share', title:'Make the case for your cast.',
     text:'Review your lineup and add a line about what you see in your choices. A book or universe cast is ready to share after one pick.',
-    tip:'Sign in and choose Save privately to keep your cast, or Share this cast to get a public link.',
-    detail:'Sharing a book cast enters it on that book’s Best Cast and Hear Me Out boards. In a featured challenge, fill every role and choose Submit to leaderboards.',
+    tip:'Choose Keep it private to save your cast, or Open to public voting to get a voting link.',
+    detail:'Public book casts and featured challenge casts appear on their leaderboards.',
     cues:[[0,'Review the character and your actor side by side.'],[2.1,'Add a pitch if you like.'],[4.8,'Choose whether to save privately or share your lineup.']],
   },
 ] as const

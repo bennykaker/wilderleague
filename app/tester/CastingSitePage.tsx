@@ -10,7 +10,7 @@ export default function CastingSitePage({page='welcome'}:{page?:'welcome'|'chall
   if (!publicMode && process.env.WILDERLEAGUE_PREVIEW!=='1') return <main>Tester preview is disabled.</main>
   if (page==='challenges') return <div className="tester wl-splash">
     <main className="splash-layout">
-      <a className="entry-back" href="/?landing=1">Back to welcome</a>
+      <nav className="cast-discovery" aria-label="Casting pages"><a className="entry-back" href="/?landing=1">Back to welcome</a><a className="entry-back" href="/account">Account</a></nav>
       <h1 className="weekly-page-title">Weekly Challenges</h1>
       <WeeklyReboot/>
       <a className="entry-next" href="/casting" aria-label="Next: What are you casting?">Next<span>What are you casting?</span></a>

@@ -16,7 +16,6 @@ type Props = {
   summary: string
   greenLight: number
   quality: number
-  hearMeOut: number
   award: string | null
   cast: CastItem[]
   budget: number
@@ -43,15 +42,9 @@ const AWARD_META: Record<string, { emoji: string; label: string; color: string }
   best_in_show:        { emoji: '🏆', label: 'Best in Show',             color: '#fbbf24' },
   makable_unwatchable: { emoji: '💰', label: 'Makable but Unwatchable',  color: '#f87171' },
   genius_unmakable:    { emoji: '🧠', label: 'Genius but Unmakable',     color: '#a78bfa' },
-  hear_me_out:         { emoji: '🔮', label: 'Hear Me Out',              color: '#fb923c' },
 }
 
-function scoreColor(value: number, type: 'green' | 'quality' | 'hmu') {
-  if (type === 'hmu') {
-    if (value >= 70) return '#a855f7'
-    if (value >= 40) return '#f97316'
-    return '#6b7280'
-  }
+function scoreColor(value: number, type: 'green' | 'quality') {
   if (type === 'quality') {
     if (value >= 70) return '#3b82f6'
     if (value >= 40) return '#f59e0b'
@@ -63,7 +56,7 @@ function scoreColor(value: number, type: 'green' | 'quality' | 'hmu') {
   return '#ef4444'
 }
 
-function scoreSubtitle(value: number, type: 'green' | 'quality' | 'hmu') {
+function scoreSubtitle(value: number, type: 'green' | 'quality') {
   if (type === 'green') {
     if (value >= 85) return 'Studio will write the cheque today.'
     if (value >= 70) return 'Solid. A producer could sell this.'
@@ -71,19 +64,11 @@ function scoreSubtitle(value: number, type: 'green' | 'quality' | 'hmu') {
     if (value >= 30) return 'Uphill battle to get this made.'
     return 'This film will never exist.'
   }
-  if (type === 'quality') {
-    if (value >= 85) return 'Could be genuinely great.'
-    if (value >= 70) return 'Strong. Worth the price of admission.'
-    if (value >= 50) return 'Fine. Nothing special.'
-    if (value >= 30) return 'Rough. Some serious miscasting.'
-    return 'A disaster in the making.'
-  }
-  // hmu
-  if (value >= 85) return 'Completely unhinged. Respect.'
-  if (value >= 70) return 'Bold swings across the board.'
-  if (value >= 50) return 'A few eyebrow-raisers in there.'
-  if (value >= 30) return 'Mostly by the book.'
-  return 'Safe. Very, very safe.'
+  if (value >= 85) return 'Could be genuinely great.'
+  if (value >= 70) return 'Strong. Worth the price of admission.'
+  if (value >= 50) return 'Fine. Nothing special.'
+  if (value >= 30) return 'Rough. Some serious miscasting.'
+  return 'A disaster in the making.'
 }
 
 function useCountUp(target: number, duration: number, active: boolean) {
@@ -108,7 +93,7 @@ function useCountUp(target: number, duration: number, active: boolean) {
 function ScoreCard({ label, value, type, phase, myPhase, emoji }: {
   label: string
   value: number
-  type: 'green' | 'quality' | 'hmu'
+  type: 'green' | 'quality'
   phase: number
   myPhase: number
   emoji: string
@@ -153,13 +138,13 @@ function ScoreCard({ label, value, type, phase, myPhase, emoji }: {
 }
 
 export default function ResultsClient({
-  movieTitle, movieSlug, summary, greenLight, quality, hearMeOut, award, cast, budget, spent, isMember = false, scored = true, submissionId,
+  movieTitle, movieSlug, summary, greenLight, quality, award, cast, budget, spent, isMember = false, scored = true, submissionId,
 }: Props) {
   const [phase, setPhase] = useState(0)
   const [scoredState, setScoredState] = useState(scored)
   const [retrying, setRetrying] = useState(false)
   const [retryError, setRetryError] = useState<string | null>(null)
-  const [liveScores, setLiveScores] = useState<{ greenLight: number; quality: number; hearMeOut: number; summary: string; award: string | null } | null>(null)
+  const [liveScores, setLiveScores] = useState<{ greenLight: number; quality: number; summary: string; award: string | null } | null>(null)
   const overBudget = spent > budget
 
   async function handleRetry() {
@@ -176,7 +161,6 @@ export default function ResultsClient({
       setLiveScores({
         greenLight: data.green_light_score,
         quality: data.quality_score,
-        hearMeOut: data.hear_me_out_score,
         summary: data.summary,
         award: data.award,
       })
@@ -185,7 +169,6 @@ export default function ResultsClient({
       setTimeout(() => setPhase(1), 400)
       setTimeout(() => setPhase(2), 2400)
       setTimeout(() => setPhase(3), 4400)
-      setTimeout(() => setPhase(4), 6200)
     } catch {
       setRetryError('Something went wrong. Try again in a moment.')
     } finally {
@@ -195,7 +178,6 @@ export default function ResultsClient({
 
   const gl = liveScores?.greenLight ?? greenLight
   const q = liveScores?.quality ?? quality
-  const hmu = liveScores?.hearMeOut ?? hearMeOut
   const verdict = liveScores?.summary ?? summary
   const activeAward = liveScores?.award ?? award
 
@@ -204,7 +186,6 @@ export default function ResultsClient({
       setTimeout(() => setPhase(1), 800),
       setTimeout(() => setPhase(2), 2800),
       setTimeout(() => setPhase(3), 4800),
-      setTimeout(() => setPhase(4), 6600),
     ]
     return () => timers.forEach(clearTimeout)
   }, [])
@@ -319,17 +300,16 @@ export default function ResultsClient({
           </div>
         )}
 
-        {/* Three scores */}
+        {/* Scores */}
         {scoredState && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' }}>
           <ScoreCard label="Green Light Score" value={gl}  type="green"   emoji="🟢" phase={phase} myPhase={1} />
           <ScoreCard label="Quality Score"      value={q}   type="quality" emoji="⭐" phase={phase} myPhase={2} />
-          <ScoreCard label="Hear Me Out Score"  value={hmu} type="hmu"     emoji="🔮" phase={phase} myPhase={3} />
         </div>
         )}
 
         {/* Award */}
-        {scoredState && awardMeta && phase >= 4 && (
+        {scoredState && awardMeta && phase >= 3 && (
           <div style={{
             animation: 'awardDrop 0.5s cubic-bezier(0.34,1.56,0.64,1) both',
             background: `${awardMeta.color}14`,
@@ -350,7 +330,7 @@ export default function ResultsClient({
         )}
 
         {/* Marlowe verdict + links */}
-        {scoredState && phase >= 4 && (
+        {scoredState && phase >= 3 && (
           <div style={{ animation: 'fadeUp 0.5s ease both', width: '100%', display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '4px' }}>
             <div style={{
               background: '#111115',

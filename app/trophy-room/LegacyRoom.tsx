@@ -6,7 +6,7 @@ export default async function LegacyRoom() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  if (!user) redirect('/login?next=%2Ftrophy-room%3Farchive%3D1')
+  if (!user) redirect('/login?next=%2Faccount%2Ftrophy-room%3Farchive%3D1')
 
   const { data: profile } = await supabase
     .from('profiles')

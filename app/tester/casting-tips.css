@@ -13,8 +13,6 @@
 }
 .welcome-balloon::before { background:#b997e6; transform:translate(3px,4px); }
 .welcome-balloon::after { background:var(--paper); margin-left:-1px; }
-.tester .welcome-balloon .welcome-jump { color:#654477; }
-.welcome-jumps { display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:16px; }
 .tester .welcome-balloon .welcome-lede { color:#2c2032; }
 .tester .welcome-balloon .welcome-copy p { color:#362b39; }
 .tester .welcome-balloon .welcome-copy p:last-child { margin-bottom:0; }

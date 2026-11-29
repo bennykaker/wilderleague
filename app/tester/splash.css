@@ -24,11 +24,9 @@ body:has(.tester), body:has(.splash-boot) { margin:0; background:#09090b; }
   display:block; margin-bottom:4px; font:italic 1.125rem/1.25 Georgia,serif;
   letter-spacing:-.025em; color:#654477;
 }
-.tester .welcome-jump {
-  padding:3px 0; color:#dfcaff;
-  font-size:14px; font-weight:600; text-underline-offset:4px;
-}
-.welcome-jump:focus-visible { outline:2px solid var(--focus); outline-offset:4px; }
+.tester .welcome-account { display:flex; justify-content:flex-end; margin-bottom:12px; }
+.tester .welcome-account a { color:#dfcaff; text-underline-offset:4px; }
+.tester .welcome-account a:focus-visible { outline:2px solid var(--focus); outline-offset:4px; }
 .tester .welcome-lede {
   margin:20px 0 16px; font:600 clamp(20px,1.9vw,27px)/1.28 system-ui,sans-serif;
   letter-spacing:-.035em; color:#faf8ff;

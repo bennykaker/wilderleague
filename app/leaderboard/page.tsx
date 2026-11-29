@@ -6,7 +6,6 @@ const AWARD_LABELS: Record<string, { label: string; color: string }> = {
   best_in_show:      { label: 'Best in Show',       color: '#f59e0b' },
   genius_unmakable:  { label: 'Genius / Unmakable',  color: '#8b5cf6' },
   makable_unwatchable: { label: 'Makable / Unwatchable', color: '#ef4444' },
-  hear_me_out:       { label: 'Hear Me Out',          color: '#3b82f6' },
 }
 
 export default async function LeaderboardPage() {
@@ -27,15 +26,15 @@ export default async function LeaderboardPage() {
   // Top 50 scored submissions, ordered by composite score
   const { data: rows } = await supabase
     .from('submissions')
-    .select('id, username, movie_slug, ai_summary, green_light_score, quality_score, hear_me_out_score, award, created_at')
+    .select('id, username, movie_slug, ai_summary, green_light_score, quality_score, award, created_at')
     .eq('scored', true)
     .not('username', 'is', null)
-    .order('hear_me_out_score', { ascending: false })
+    .order('green_light_score', { ascending: false })
     .limit(50)
 
   const entries = (rows ?? []).map(r => ({
     ...r,
-    avg: Math.round(((r.green_light_score ?? 0) + (r.quality_score ?? 0) + (r.hear_me_out_score ?? 0)) / 3),
+    avg: Math.round(((r.green_light_score ?? 0) + (r.quality_score ?? 0)) / 2),
   })).sort((a, b) => b.avg - a.avg)
 
   return (
@@ -116,7 +115,6 @@ export default async function LeaderboardPage() {
                       {[
                         { label: 'GL', value: entry.green_light_score, color: '#22c55e' },
                         { label: 'Q',  value: entry.quality_score,     color: '#3b82f6' },
-                        { label: 'HMO', value: entry.hear_me_out_score, color: '#8b5cf6' },
                       ].map(s => (
                         <div key={s.label} style={{ textAlign: 'center' }}>
                           <div style={{ fontSize: '18px', fontWeight: 900, color: s.color, lineHeight: 1 }}>{s.value}</div>

@@ -37,7 +37,7 @@ export default function TrophyRoom({username=''}:{username?:string}){
   return <>
     <header className="cast-hero"><div><h1>Trophy Room</h1>
       {room&&<><h2>{room.member.username}</h2><p>{room.member.since?'Member since '+date(room.member.since):'Join date unavailable'}</p></>}
-    </div>{room?.own&&<a href={'/trophy-room/'+encodeURIComponent(room.member.username)}>Your profile link</a>}</header>
+    </div>{room?.own&&<a href={'/account/trophy-room/'+encodeURIComponent(room.member.username)}>Your profile link</a>}</header>
     {err&&<p role="alert">{err} <button onClick={()=>reload(n=>n+1)}>Reload Trophy Room</button></p>}
     {needsLogin?<section className="room-empty"><h2>Your casts live here.</h2><p>Sign in to see your saved casts.</p>
       <button className="primary" onClick={()=>setSignIn(true)}>Sign in</button></section>:!room&&!err?<p role="status">Opening the Trophy Room…</p>:null}
@@ -53,7 +53,7 @@ export default function TrophyRoom({username=''}:{username?:string}){
       </article>)}</div>
       {room.more&&<button className="all-roles" disabled={!!busy} onClick={more}>Show older casts</button>}
     </>}
-    {!username&&<p className="muted"><a href="/trophy-room?archive=1">Casts saved with an original Wilder League account</a></p>}
+    {!username&&<p className="muted"><a href="/account/trophy-room?archive=1">Casts saved with an original Wilder League account</a></p>}
     {signIn&&<MemberSignIn title="Sign in to your Trophy Room" close={()=>setSignIn(false)} done={()=>{setSignIn(false);reload(n=>n+1)}}/>}
   </>
 }

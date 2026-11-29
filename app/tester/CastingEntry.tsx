@@ -122,11 +122,11 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
   if (screen==='starting') return <div className="splash-boot" aria-label="Opening WilderLeague" aria-busy="true"/>
   if (screen==='welcome') return <div className="tester wl-splash">
     <main className="splash-layout">
+      <nav className="welcome-account" aria-label="Member navigation"><a href="/account">Account</a></nav>
       <section className="welcome-feature" aria-labelledby="welcome-title">
         <div className="welcome-story">
           <div className="welcome-balloon">
             <h1 id="welcome-title"><span>Welcome to </span>Wilder League.</h1>
-            <div className="welcome-jumps"><a className="welcome-jump" href="#example-casts">See our casts</a><a className="welcome-jump" href="/casting">Pick a title</a><a className="welcome-jump" href="/top-cast">Top Cast</a><a className="welcome-jump" href="/hear-me-out">Hear Me Out</a><a className="welcome-jump" href="/trophy-room">Trophy Room</a></div>
             <p className="welcome-lede">Hello, fellow film and book people. I made a game for us.</p>
             <div className="welcome-copy">
               <p>The idea is that you pick an old movie and recast it with actors you think could do a better job.</p>
@@ -161,7 +161,7 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
 
   if (screen==='picker') return <div className="tester wl-splash">
     <main className="splash-layout">
-      <nav className="cast-discovery" aria-label="Casting pages"><a className="entry-back" href="/weekly-challenges">Back to weekly challenges</a><a className="entry-back" href="/top-cast">Top Cast</a><a className="entry-back" href="/hear-me-out">Hear Me Out</a><a className="entry-back" href="/trophy-room">Trophy Room</a></nav>
+      <nav className="cast-discovery" aria-label="Casting pages"><a className="entry-back" href="/weekly-challenges">Back to weekly challenges</a><a className="entry-back" href="/account">Account</a></nav>
       <CastingLibrary {...picker} titles={data.titles||[]} busy={false}
         open={slug=>location.assign('/?title='+encodeURIComponent(slug))}/>
     </main>

@@ -14,7 +14,6 @@ type HofEntry = {
   cast_name: string | null
   ai_score: number
   quality_score: number
-  hear_me_out_score: number
   ai_summary: string | null
   created_at: string
   username: string | null
@@ -29,11 +28,11 @@ function ScoreChip({ label, value, color }: { label: string; value: number; colo
   )
 }
 
-function HofCard({ entry, rank, category }: { entry: HofEntry; rank: number; category: 'best_cast' | 'hear_me_out' }) {
+function HofCard({ entry, rank }: { entry: HofEntry; rank: number }) {
   const [expanded, setExpanded] = useState(false)
   const roles = Object.entries(entry.selections)
   const overBudget = entry.total_cost > entry.budget
-  const mainScore = category === 'hear_me_out' ? entry.hear_me_out_score : entry.ai_score
+  const mainScore = entry.ai_score
   const date = new Date(entry.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
   const medalColors: Record<number, string> = { 1: '#fbbf24', 2: '#94a3b8', 3: '#b45309' }
@@ -90,9 +89,9 @@ function HofCard({ entry, rank, category }: { entry: HofEntry; rank: number; cat
         {/* Scores */}
         <div style={{ display: 'flex', gap: '14px', flexShrink: 0, alignItems: 'center' }}>
           <ScoreChip
-            label={category === 'hear_me_out' ? 'Hear Me Out' : 'Greenlight'}
+            label="Greenlight"
             value={mainScore}
-            color={mainScore >= 70 ? (category === 'hear_me_out' ? '#a855f7' : '#22c55e') : mainScore >= 40 ? '#f59e0b' : '#ef4444'}
+            color={mainScore >= 70 ? '#22c55e' : mainScore >= 40 ? '#f59e0b' : '#ef4444'}
           />
         </div>
       </div>
@@ -137,16 +136,15 @@ export default function HallOfFameBoard({
   titleName: string | null
   posterPath: string | null
 }) {
-  const [category, setCategory] = useState<'best_cast' | 'hear_me_out'>('best_cast')
   const [entries, setEntries] = useState<HofEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  async function load(cat: 'best_cast' | 'hear_me_out') {
+  async function load() {
     setLoading(true)
     setError(null)
     try {
-      const params = new URLSearchParams({ category: cat, limit: '20' })
+      const params = new URLSearchParams({ limit: '20' })
       if (titleSlug) params.set('title_slug', titleSlug)
       const res = await fetch(`/api/hall-of-fame?${params}`)
       const data = await res.json()
@@ -159,7 +157,7 @@ export default function HallOfFameBoard({
     }
   }
 
-  useEffect(() => { load(category) }, [category])
+  useEffect(() => { load() }, [titleSlug])
 
   const isGlobal = !titleSlug
 
@@ -196,27 +194,6 @@ export default function HallOfFameBoard({
           </div>
         </div>
 
-        {/* Category tabs */}
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '28px' }}>
-          {[
-            { key: 'best_cast', label: 'Best Cast', desc: 'Highest greenlight score' },
-            { key: 'hear_me_out', label: 'Hear Me Out', desc: 'Most creative' },
-          ].map(tab => (
-            <button
-              key={tab.key}
-              onClick={() => setCategory(tab.key as 'best_cast' | 'hear_me_out')}
-              style={{
-                background: category === tab.key ? 'rgba(255,255,255,0.08)' : 'transparent',
-                border: `1px solid ${category === tab.key ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.07)'}`,
-                borderRadius: '10px', padding: '10px 18px', cursor: 'pointer', textAlign: 'left',
-              }}
-            >
-              <div style={{ fontSize: '14px', fontWeight: 700, color: category === tab.key ? '#f1f5f9' : '#71717a' }}>{tab.label}</div>
-              <div style={{ fontSize: '11px', color: '#52525b', marginTop: '2px' }}>{tab.desc}</div>
-            </button>
-          ))}
-        </div>
-
         {/* Entries */}
         {loading ? (
           <div style={{ textAlign: 'center', padding: '60px 0', color: '#52525b', fontSize: '15px' }}>Loading…</div>
@@ -236,7 +213,7 @@ export default function HallOfFameBoard({
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {entries.map((entry, i) => (
-              <HofCard key={entry.id} entry={entry} rank={i + 1} category={category} />
+              <HofCard key={entry.id} entry={entry} rank={i + 1} />
             ))}
           </div>
         )}

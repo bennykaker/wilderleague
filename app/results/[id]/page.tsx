@@ -17,7 +17,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ id: st
   const [{ data: submission, error }, { data: { user } }] = await Promise.all([
     supabase
       .from('submissions')
-      .select('id, movie_slug, selections, ai_summary, green_light_score, quality_score, hear_me_out_score, award, scored')
+      .select('id, movie_slug, selections, ai_summary, green_light_score, quality_score, award, scored')
       .eq('id', id)
       .single(),
     authClient.auth.getUser(),
@@ -66,7 +66,6 @@ export default async function ResultsPage({ params }: { params: Promise<{ id: st
       summary={submission.ai_summary ?? ''}
       greenLight={submission.green_light_score ?? 0}
       quality={submission.quality_score ?? 0}
-      hearMeOut={submission.hear_me_out_score ?? 0}
       award={submission.award ?? null}
       cast={cast}
       budget={title.budget}

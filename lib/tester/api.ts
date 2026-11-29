@@ -19,6 +19,7 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
  try{
   const url=new URL(req.url),action=url.pathname.split('/api/preview/')[1]||''
   // Retire old tabs before reading accounts, catalogues or reserving any AI usage.
+  if(action==='board' && url.searchParams.get('category')==='hear')return json({error:'This voting category has been retired.'},410)
   if(action==='throwdown')return json({error:'Head-to-head voting has ended.'},410)
   if(action==='feedback'||action==='feedback-status')return json({error:'Built-in written reviews have been retired.'},410)
   if(req.method==='GET'&&action==='titles')return json({titles:await getLibraryIndex()})
@@ -55,8 +56,8 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
    if(action==='board'){
     const id=url.searchParams.get('challenge')||'',category=url.searchParams.get('category')
     const roster=await boardRoster(id)
-    if(!['best','hear'].includes(category||'')||!roster||!hasLeaderboard(roster))throw new StoreError('Unknown leaderboard.')
-    const read=()=>store.board(id,category as 'best'|'hear',user?.id)
+    if((category!==null&&category!=='best')||!roster||!hasLeaderboard(roster))throw new StoreError('Unknown leaderboard.')
+    const read=()=>store.board(id,'best',user?.id)
     let casts=await read()
     if(store instanceof HostedStore&&casts.length<50){
       if(await store.seedReviewedExamples(roster,casts))casts=await read()
@@ -130,14 +131,15 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
    return json({cast:await store.publish(owner,id)})
   }
   if(action==='vote'){
+   if(body.category==='hear')throw new StoreError('This voting category has been retired.',410)
    const voter=requireUser();await store.limit('vote:'+voter.id,120,60000)
    const value=body.direction===undefined && typeof body.enabled==='boolean'?Number(body.enabled):body.direction
-   if(typeof body.id!=='string'||!['best','hear'].includes(String(body.category))||(value!==-1 && value!==0 && value!==1))throw new StoreError('Invalid vote.')
+   if(typeof body.id!=='string'||(body.category!==undefined&&body.category!=='best')||(value!==-1 && value!==0 && value!==1))throw new StoreError('Invalid vote.')
    const entry=await store.cast(body.id,voter.id)
    if(!entry?.published)throw new StoreError('Cast not found.',404)
    const guest=await store.guest(token(req,GUEST_COOKIE))
    if(guest?.id===entry.ownerId)throw new StoreError('You cannot vote for your own cast.')
-   return json({cast:await store.vote(voter,body.id,body.category as 'best'|'hear',value)})
+   return json({cast:await store.vote(voter,body.id,'best',value)})
   }
   if(action==='export-image'||action==='export-analysis'){
    await store.limit('export:'+(user?.id||visitor),30,600000)
