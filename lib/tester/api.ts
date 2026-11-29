@@ -1,14 +1,14 @@
+import {isLaunchRoster,titleFormat} from './launch-casting'
 import {openMatch,recordRating,bestCastRoom} from '../competition/service'
 import {clientAddress} from './client-address'
 import {fitsEditorialCast} from './editorial-casting'
-import {challengeActorIds} from './casting-pool'
-import {programmeRoster,houseId} from './board-programme'
+import {houseId} from './board-programme'
 import {hasLeaderboard} from './leaderboard'
 import {literaryChallenge} from './books'
 import type {CastRecord} from './model'
 import {HostedStore} from './hosted-store'
 import {aiSearch} from './ai-search'
-import {customChallenge,withChallenge,fetchLibraryChallenge,getLibraryIndex} from './library'
+import {customChallenge,withChallenge,fetchLibraryChallenge,getLibraryIndex,rebootSlug} from './library'
 import type {Catalogue,Challenge} from './model'
 import {makeSnapshot,validateCast} from './model'
 import {StoreError,type TesterStore} from './store'
@@ -20,18 +20,16 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
  try{
   const url=new URL(req.url),action=url.pathname.split('/api/preview/')[1]||''
   // Retire old tabs before reading accounts, catalogues or reserving any AI usage.
+  if(action==='board'&&/^(stunt|weekly):/.test(url.searchParams.get('challenge')??''))return json({error:'This leaderboard has closed.'},410)
   if(action==='board' && url.searchParams.get('category')==='hear')return json({error:'This voting category has been retired.'},410)
   if(action==='throwdown')return json({error:'Head-to-head voting has ended.'},410)
   if(action==='feedback'||action==='feedback-status')return json({error:'Built-in written reviews have been retired.'},410)
-  if(req.method==='GET'&&action==='titles')return json({titles:await getLibraryIndex()})
-  if(req.method==='GET'&&action==='challenge-rosters')return json({challenges:await rosters()})
+  if(req.method==='GET'&&action==='titles')return json({titles:(await getLibraryIndex()).filter(t=>titleFormat(t.type))})
+  if(req.method==='GET'&&action==='challenge-rosters')return json({challenges:(await rosters()).filter(isLaunchRoster)})
   const user=await store.user(token(req))
   const requireUser=()=>{if(!user)throw new StoreError('Sign in to save privately or vote.',401);return user}
   async function boardRoster(id:string) {
-   if (!id || id==='custom') return
-   const programme=programmeRoster(id)
-   if(programme)return programme
-   if (!id.startsWith('free:')) return (await catalogue()).challenges.find(c=>c.id===id)
+   if (!id.startsWith('free:'))return
    const slug=id.slice(5)
    if (!/^[a-z0-9-]{1,150}$/.test(slug)) return
    const book=literaryChallenge(slug)
@@ -41,9 +39,18 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
   }
   const guestId=async()=>(await store.guest(token(req,GUEST_COOKIE)))?.id??''
   if(req.method==='GET'){
-   if(action==='rate-casts')return json(await openMatch(store,user?.id??'',await guestId(),directory))
-   if(action==='best-cast-room')return json(await bestCastRoom(store))
-   if(action==='title'){try{return json({challenge:await resolveTitle(url.searchParams.get('slug')||'')})}catch(e){throw new StoreError((e as Error).message,404)}}
+   // Previously loaded voting pages access these arrays on every render.
+   if(action==='rate-casts'){
+    const page=await openMatch(store,user?.id??'',await guestId())
+    return json({...page,match:page.match?{...page.match,heard:[]}:null})
+   }
+   if(action==='best-cast-room')return json({...await bestCastRoom(store),hear:[]})
+   if(action==='title'){
+    let roster:Challenge
+    try{roster=await resolveTitle(rebootSlug(url.searchParams.get('slug')||''))}catch(e){throw new StoreError((e as Error).message,404)}
+    if(!isLaunchRoster(roster))throw new StoreError('Choose a reboot or a book to cast.',410)
+    return json({challenge:roster})
+   }
    if(action==='trophy-room'){
     const name=url.searchParams.get('member')||requireUser().username
     if(!/^[A-Za-z0-9_]{3,24}$/.test(name))throw new StoreError('Member not found.',404)
@@ -54,7 +61,7 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
     return json({...page,own:page.member.id===user?.id,member:{username:page.member.username,since:page.member.since}})
    }
    if(action==='me')return json({user})
-   if(action==='catalogue')return json(await catalogue())
+   if(action==='catalogue'){const cat=await catalogue();return json({...cat,challenges:cat.challenges.filter(isLaunchRoster)})}
    if(action==='mine')return json({casts:await store.mine(requireUser())})
    if(action==='cast'){const cast=await store.cast(url.searchParams.get('id')||'',user?.id);if(!cast)throw new StoreError('Cast not found or not shared.',404);return json({cast:cast.published?{...cast,rating:await store.voteTally(cast.id,'best',user?.id)}:cast,signedIn:!!user,own:cast.ownerId===user?.id||cast.ownerId===(await store.guest(token(req,GUEST_COOKIE)))?.id})}
    if(action==='board'){
@@ -63,18 +70,8 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
     if((category!==null&&category!=='best')||!roster||!hasLeaderboard(roster))throw new StoreError('Unknown leaderboard.')
     const read=()=>store.board(id,'best',user?.id)
     let casts=await read()
-    if(store instanceof HostedStore&&casts.length<50){
-      if(await store.seedReviewedExamples(roster,casts))casts=await read()
-      else if(id.startsWith('weekly:')&&!casts.some(c=>c.ownerId===houseId)){
-        await store.seedWeekly(roster)
-        casts=await read()
-      }
-    }
+    if(store instanceof HostedStore&&casts.length<50&&await store.seedReviewedExamples(roster,casts))casts=await read()
     casts=casts.filter(c=>c.ownerId!==houseId||fitsEditorialCast(c.snapshot))
-    if(roster.pool!=='all' && casts.length){
-      const allowed=new Set(challengeActorIds(await directory(),roster))
-      casts=casts.filter(c=>c.snapshot.actors.every(actor=>allowed.has(actor.id)))
-    }
     return json({casts})
    }
    throw new StoreError('Not found.',404)
@@ -89,6 +86,7 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
   const visitor=store instanceof HostedStore?(clientAddress(req)):'local-preview'
   const cookie=(value:string,age:number,name=COOKIE)=>`${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${url.protocol==='https:'?'; Secure':''}`
   if(action==='rate-casts'){
+   if(body.type==='hear')throw new StoreError('This voting option has been retired. Refresh the page to continue.',410)
    const member=requireUser()
    await store.limit('match-vote:'+member.id,120,60000)
    return json(await recordRating(store,member.id,await guestId(),body))
@@ -102,11 +100,12 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
   }
   if(action==='logout'){await store.logout(token(req));return json({user:null},200,{'Set-Cookie':cookie('',0)})}
   async function castCatalogue(candidate:Record<string,unknown>=body){
-   const programme=typeof candidate.challengeId==='string' && programmeRoster(candidate.challengeId)
-   if(programme)return withChallenge(await directory(),programme)
+   if(typeof candidate.challengeId==='string'&&/^(weekly|stunt):/.test(candidate.challengeId))throw new StoreError('Challenges are closed. Choose a reboot or a book to cast.',410)
    const freeCast=typeof candidate.challengeId==='string'&&candidate.challengeId.startsWith('free:')
    let cat=await (freeCast||candidate.challengeId==='custom'?directory:catalogue)()
    try{if(candidate.challengeId==='custom')cat=withChallenge(cat,customChallenge(candidate.custom));else if(typeof candidate.challengeId==='string'&&candidate.challengeId.startsWith('free:'))cat=withChallenge(cat,await resolveTitle(candidate.challengeId.slice(5)))}catch(e){throw new StoreError((e as Error).message)}
+   const roster=cat.challenges.find(c=>c.id===candidate.challengeId)
+   if(roster&&!isLaunchRoster(roster))throw new StoreError('Choose a reboot or a book to cast.',410)
    return cat
   }
   if(action==='ai-search')return json(await aiSearch(store,await castCatalogue(),body.challengeId,body.query,user?.id))
@@ -134,7 +133,9 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
   if(action==='publish'){
    const owner=requireUser();if(typeof body.id!=='string')throw new StoreError('Invalid cast.')
    const existing=await store.cast(body.id,owner.id);if(!existing||existing.ownerId!==owner.id)throw new StoreError('Cast not found.',404)
-   const c=existing.snapshot.challenge,candidate={challengeId:c.id,roleIds:c.roles.map(r=>r.id),picks:existing.snapshot.actors.map(a=>a.id),pitch:existing.snapshot.pitch,publish:true,custom:{title:c.title,kind:c.season.split(' ')[1],roles:(existing.snapshot.rosterRoles||c.roles).map(r=>r.name)}}
+   const c=existing.snapshot.challenge
+   if(!isLaunchRoster(c))throw new StoreError('This cast is archived.',410)
+   const candidate={challengeId:c.id,roleIds:c.roles.map(r=>r.id),picks:existing.snapshot.actors.map(a=>a.id),pitch:existing.snapshot.pitch,publish:true,custom:{title:c.title,kind:c.season.split(' ')[1],roles:(existing.snapshot.rosterRoles||c.roles).map(r=>r.name)}}
    const cat=await castCatalogue(candidate);try{validateCast(candidate,cat)}catch{throw new StoreError('This saved cast has choices that are no longer eligible. Open it and choose replacements before sharing.')}
    const id=body.id
    return json({cast:await store.publish(owner,id)})
@@ -146,6 +147,7 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
    if(typeof body.id!=='string'||(body.category!==undefined&&body.category!=='best')||(value!==-1 && value!==0 && value!==1))throw new StoreError('Invalid vote.')
    const entry=await store.cast(body.id,voter.id)
    if(!entry?.published)throw new StoreError('Cast not found.',404)
+   if(!isLaunchRoster(entry.snapshot.challenge))throw new StoreError('Voting for this cast has closed.',410)
    const guest=await store.guest(token(req,GUEST_COOKIE))
    if(guest?.id===entry.ownerId)throw new StoreError('You cannot vote for your own cast.')
    return json({cast:await store.vote(voter,body.id,'best',value)})

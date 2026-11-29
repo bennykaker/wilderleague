@@ -18,7 +18,5 @@ export function projectVote(tally:VoteTally,direction:Vote):VoteTally {
 }
 
 export function hasLeaderboard(challenge:Challenge | undefined) {
-  if (!challenge || challenge.id==='custom') return false
-  if(challenge.id.startsWith('free:'))return challenge.literary?.kind==='book' || challenge.libraryType==='book'
-  return challenge.id.startsWith('weekly:') || challenge.pool!=='all'
+  return !!challenge&&challenge.pool==='all'&&challenge.id.startsWith('free:')&&(challenge.literary?.kind==='book'||challenge.libraryType==='book')
 }

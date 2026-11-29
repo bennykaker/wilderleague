@@ -8,7 +8,7 @@ export const reactions = [{emoji:'👏',label:'Applause'},{emoji:'🎯',label:'S
 export type Receipt = {votes:[number,number];reaction:string;counts:Record<string,number>}
 export type RecordLine = {wins:number;losses:number}
 export type Award = {week:string;title:string;label:string;castId:string}
-export type TrophyCast = Lineup & {title:string;challengeId:string;createdAt:string;published:boolean}
+export type TrophyCast = Lineup & {archived?:boolean;title:string;challengeId:string;createdAt:string;published:boolean}
 export type Trophy = {member:{username:string;since:string|null};own:boolean;casts:TrophyCast[];more:boolean;
   entered:string[];record:RecordLine;awards:Award[]}
 

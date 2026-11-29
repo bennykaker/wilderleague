@@ -5,7 +5,7 @@ import {createTesterApi} from '../lib/tester/api'
 import {starterCatalogue} from '../lib/tester/starter-catalogue'
 import type {Catalogue,Challenge} from '../lib/tester/model'
 
-const challenge:Challenge={id:'partial-test',title:'An ensemble',season:'First season',rule:'All genders',source:'',pool:'test',roles:[
+const challenge:Challenge={id:'partial-test',title:'An ensemble',season:'First season',rule:'All genders',source:'',pool:'all',roles:[
  {id:'lead',name:'Lead',originalActor:'',description:'The leader'},
  {id:'partner',name:'Partner',originalActor:'',description:'The partner'},
  {id:'rival',name:'Rival',originalActor:'',description:'The rival'}

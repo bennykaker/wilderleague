@@ -1,18 +1,16 @@
 'use client'
 import {useMemo, useRef, useState} from 'react'
 import {CastingTip,TipsToggle} from './CastingTips'
+import {titleFormat} from '../../lib/tester/launch-casting'
 import type {LibraryTitle} from '../../lib/tester/model'
 
 const formats = {
-  movie: {label:'Cast a Movie', plural:'movies', question:'Which movie?', hint:'Search by movie title', suggestions:['The Matrix','Back to the Future','Jurassic Park','The Princess Bride','Alien','Jaws']},
-  book: {label:'Cast a Book', plural:'books', question:'Which book?', hint:'Search by book title, author or series', suggestions:['Fourth Wing','Guards! Guards!','Pride and Prejudice','A Court of Thorns and Roses','The Hobbit','Dune']},
-  tv: {label:'Cast a TV Show', plural:'TV shows', question:'Which show?', hint:'Search by show title', suggestions:['Breaking Bad','The Wire','Succession','The West Wing','Mad Men','The Office']},
-  universe: {label:'Cast a Universe', plural:'universes', question:'Which universe?', hint:'Search by universe or author', suggestions:['Harry Potter','Discworld','Middle-earth','The Hunger Games','The Expanse','The Empyrean']},
-  all: {label:'All titles', plural:'titles', question:'Which title?', hint:'Search by title, author or universe', suggestions:['The Matrix','Fourth Wing','Discworld']},
+  reboot: {label:'Reboots', plural:'movies and TV shows', question:'Which movie or TV show?', hint:'Search by movie or TV title', suggestions:['The Matrix','Cheers','Back to the Future','Breaking Bad','Mad Men','The West Wing']},
+  book: {label:'Book Casting', plural:'books', question:'Which book?', hint:'Search by book title, author or series', suggestions:['Fourth Wing','Guards! Guards!','Pride and Prejudice','A Court of Thorns and Roses','The Hobbit','Dune']},
 }
 type Format = keyof typeof formats
 export type PickerState = {format:Format; query:string; shelf:string; browse:boolean; page:number}
-export const initialPicker:PickerState = {format:'movie',query:'',shelf:'',browse:false,page:0}
+export const initialPicker:PickerState = {format:'reboot',query:'',shelf:'',browse:false,page:0}
 export type PickerControls = {selection:PickerState; onChange:(next:PickerState)=>void}
 const shelves = ['BookTok','Romantasy','Classics','Bestsellers','Fantasy']
 const pageSize = 12
@@ -30,7 +28,7 @@ const posterPaths:Record<string,string> = {
   'back-to-the-future':'vN5B5WgYscRGcQpVhHl6p9DDTP0.jpg',
   'jurassic-park':'maFjKnJ62hDQ9E66dKqDZgbUy0H.jpg',
 }
-const typeNames:Record<string,string> = {movie:'Movie',film:'Movie',book:'Book',universe:'Universe',tv:'TV series',play:'Play',musical:'Musical'}
+const typeNames:Record<string,string> = {movie:'Movie',film:'Movie',book:'Book',universe:'Book series',tv:'TV series',play:'Play',musical:'Musical'}
 const normalize = (value:string) => value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/['’]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 
 function TitleArt({item}:{item:LibraryTitle}) {
@@ -60,7 +58,7 @@ export default function CastingLibrary({titles,busy,open,selection,onChange,head
   const matches = useMemo(()=>{
     const words = term.split(' ').filter(Boolean)
     return index.filter(({item,text})=>
-      (format==='all' || (item.type==='film'?'movie':item.type)===format) &&
+      titleFormat(item.type)===format &&
       (format!=='book' || !shelf || item.shelf===shelf) &&
       words.every(word=>text.includes(word))
     ).map(({item,name})=>({
@@ -85,7 +83,7 @@ export default function CastingLibrary({titles,busy,open,selection,onChange,head
       ? <CastingTip target="search" heading="Find your story." message="Type a title here, or choose a suggestion below."/>
       : <CastingTip target="format" heading="Choose a format." message="Pick what you want to cast." prefer="right"/>)}
     <div className="primary-formats" data-casting-tip="format" role="group" aria-label="Choose a casting format">
-      {(['movie','book','tv','universe'] as const).map(key=><button key={key} type="button" aria-pressed={format===key} onClick={()=>changeFormat(key)}>{formats[key].label}</button>)}
+      {(['reboot','book'] as const).map(key=><button key={key} type="button" aria-pressed={format===key} onClick={()=>changeFormat(key)}>{formats[key].label}</button>)}
     </div>
     <form className="title-search" role="search" onSubmit={e=>{e.preventDefault();results.current?.querySelector('button')?.focus()}}>
       <div className="title-query"><label htmlFor="library-search">{config.question}</label>
@@ -107,15 +105,12 @@ export default function CastingLibrary({titles,busy,open,selection,onChange,head
         {visible.length ? <div className={'book-results'+(showingResults?'':' suggested-titles')} ref={results}>{visible.map((t,i)=><button data-casting-tip={i===0?'title':undefined} type="button" key={t.slug} disabled={busy} onClick={()=>open(t.slug)}>
           {!showingResults&&<TitleArt item={t}/>}
           <span className="title-info"><strong>{t.title}</strong><small>{[t.author || typeNames[t.type] || t.type,t.year,t.type==='universe'&&t.bookCount?t.bookCount+' books':null].filter(Boolean).join(' · ')}</small></span>
-        </button>)}</div> : <p className="title-status" role="status">No matches. Try another {format==='book'?'title or author':format==='universe'?'universe or author':'title'}{shelf?' or choose another shelf':''}.</p>}
+        </button>)}</div> : <p className="title-status" role="status">No matches. Try another {format==='book'?'title or author':'title'}{shelf?' or choose another shelf':''}.</p>}
         {showingResults&&matches.length>pageSize&&<div className="pagination">
           <button disabled={!page} onClick={()=>onChange({...selection,page:page-1})}>Previous titles</button>
           <span>Page {page+1} of {Math.ceil(matches.length/pageSize)}</span>
           <button disabled={start+pageSize>=matches.length} onClick={()=>onChange({...selection,page:page+1})}>Next titles</button>
         </div>}
       </>}
-    <div className="other-formats">
-      <button className="text-link" type="button" aria-pressed={format==='all'} onClick={()=>changeFormat('all')}>{formats.all.label}</button>
-    </div>
   </section>
 }

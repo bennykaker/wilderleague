@@ -10,7 +10,7 @@ import {starterCatalogue as catalogue} from '../lib/tester/starter-catalogue'
 import type {Challenge,User} from '../lib/tester/model'
 import type {Match,Room} from '../lib/competition/model'
 
-test('head-to-head ballots and Hear Me Out each feed their own public rankings',async()=>{
+test('head-to-head picks rank public casts and retired reactions cannot count as votes',async()=>{
   const store=new TesterStore(':memory:'),cwd=process.cwd(),dir=mkdtempSync(path.join(tmpdir(),'wl-ratings-'))
   process.chdir(dir)
   try{
@@ -33,31 +33,27 @@ test('head-to-head ballots and Hear Me Out each feed their own public rankings',
     const offer=(await match())!
     assert.deepEqual(offer.cards.map(c=>c.id).sort(),[a.id,b.id].sort())
     assert.equal(offer.cards.find(c=>c.id===b.id)?.name,'Guest caster')
+    assert.equal(offer.mode,'Reboot')
+    assert.equal(offer.cards[0].roleCount,1)
     const base={ids:offer.cards.map(c=>c.id),ticket:offer.ticket}
     const vote={...base,type:'choose',cast:a.id},hear={...base,type:'hear',cast:b.id,enabled:true}
     assert.equal((await post(vote)).status,401)
     assert.equal((await post(vote,owner)).status,409)
     assert.equal((await post(vote,viewer+'; '+guestCookie)).status,409)
     assert.equal((await post({...vote,ticket:'no-ticket'},viewer)).status,409)
-    for(let i=0;i<2;i++)assert.equal((await post(hear,viewer)).status,200)
+    assert.equal((await post(hear,viewer)).status,410)
     assert.equal((await room()).best.length,0)
-    assert.deepEqual((await match(viewer))?.heard,[b.id])
     for(let i=0;i<2;i++)assert.equal((await post(vote,viewer)).status,200)
     assert.equal((await post({...vote,cast:b.id},viewer)).status,409)
     assert.equal(await match(viewer),null)
     assert.deepEqual((await room()).best.map(r=>[r.id,r.wins,r.played]),[[a.id,1,1]])
-    assert.deepEqual((await room()).hear.map(r=>[r.id,r.hear]),[[b.id,1]])
-    assert.equal((await post({...hear,enabled:false},viewer)).status,200)
-    assert.deepEqual((await room()).hear,[])
     store.db.prepare("INSERT INTO users VALUES(?,?,?,'','')").run(houseId,'House','house')
     const house=save({id:houseId,username:'House'},4)
     const other=(await match(viewer))!
     assert(other.cards.some(c=>c.id===house.id&&c.house&&c.name==='House cast'))
     const pickHouse={ids:other.cards.map(c=>c.id),ticket:other.ticket,cast:house.id}
     assert.equal((await post({...pickHouse,type:'choose'},viewer)).status,200)
-    assert.equal((await post({...pickHouse,type:'hear',enabled:true},viewer)).status,200)
     assert(!(await room()).best.some(c=>c.house))
     assert.deepEqual((await room()).house.map(c=>[c.id,c.wins]),[[house.id,1]])
-    assert.equal((await room()).hear[0].house,true)
   }finally{store.close();process.chdir(cwd);rmSync(dir,{recursive:true,force:true})}
 })

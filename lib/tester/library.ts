@@ -1,7 +1,7 @@
 import {createServiceClient} from '../supabase/service'
 import type {LibraryTitle,Challenge,TesterRole} from './model'
 import {literaryChallenge,mergeLibrary} from './books'
-import {programmeRoster} from './board-programme'
+import {programmeRoster,weeklySource} from './board-programme'
 import {unstable_cache} from 'next/cache'
 export type {LibraryTitle} from './model'
 export const featuredSpecs=[
@@ -15,6 +15,12 @@ export const featuredSpecs=[
  {id:'whedon-saul',slug:'better-call-saul',pool:'WhedonVerse',rule:'Actors tagged in the catalogue’s Whedon ensemble.'},
  {id:'tolkien-andor',slug:'andor',pool:'TolkienVerse',rule:'Actors tagged in the catalogue’s Tolkien adaptations.'},
 ]
+export function rebootSlug(slug:string){
+ if(slug.startsWith('stunt:'))return slug.slice(6)
+ if(slug.startsWith('weekly:'))return weeklySource(slug)??slug
+ const legacy:Record<string,string>={'breaking-bad-three-v1':'breaking-bad','mad-men-british-s1-v1':'mad-men','mad-men-chuck-lorre':'mad-men','west-wing-s4-v1':'the-west-wing'}
+ return (Object.hasOwn(legacy,slug)?legacy[slug]:null)??featuredSpecs.find(s=>s.id===slug)?.slug??slug
+}
 export async function fetchLibraryTitles():Promise<LibraryTitle[]>{
  const db=createServiceClient(),titles:LibraryTitle[]=[]
  for(let from=0;;from+=1000){const {data,error}=await db.from('titles').select('slug,title,type,year').order('title').range(from,from+999);if(error)throw new Error('Could not load titles.');titles.push(...data);if(data.length<1000)break}

@@ -1,8 +1,3 @@
-import CastingSitePage from '../tester/CastingSitePage'
+import {redirect} from 'next/navigation'
 
-export const dynamic='force-dynamic'
-export const metadata={title:'Weekly Challenges · Wilder League'}
-
-export default function WeeklyChallengesPage() {
-  return <CastingSitePage page="challenges"/>
-}
+export default function WeeklyChallengesPage(){redirect('/casting')}

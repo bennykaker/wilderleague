@@ -28,7 +28,7 @@ const lessons = [
     clip:'share', label:'Save & share', title:'Make the case for your cast.',
     text:'Review your lineup and add a line about what you see in your choices. A book or universe cast is ready to share after one pick.',
     tip:'Choose Keep it private to save your cast, or Open to public voting to get a voting link.',
-    detail:'Public book casts and featured challenge casts appear on their leaderboards.',
+    detail:'Public casts can appear in Rate Other Casts.',
     cues:[[0,'Review the character and your actor side by side.'],[2.1,'Add a pitch if you like.'],[4.8,'Choose whether to save privately or share your lineup.']],
   },
 ] as const
@@ -66,8 +66,8 @@ function LessonPlayer({lesson}:{lesson:Lesson}) {
   </figure>
 }
 
-type TutorialProps = {onExit:()=>void; exitText:string; onWelcome?:()=>void; onGuided?:()=>void}
-export default function CastingTutorial({onExit,exitText,onWelcome,onGuided}:TutorialProps){
+type TutorialProps = {onExit:()=>void; exitText:string; onWelcome?:()=>void}
+export default function CastingTutorial({onExit,exitText,onWelcome}:TutorialProps){
   const [index,setIndex]=useState(0)
   const lesson=lessons[index]
   const title=useRef<HTMLHeadingElement>(null)
@@ -87,7 +87,7 @@ export default function CastingTutorial({onExit,exitText,onWelcome,onGuided}:Tut
       </section>
       <div className="tutorial-nav">
         {index>0?<button onClick={()=>setIndex(index-1)}>← Back</button>:<span/>}
-        <div>{index===lessons.length-1&&onGuided&&<button onClick={onGuided}>Try a guided challenge</button>}
+        <div>
           <button className="primary" onClick={()=>index<lessons.length-1?setIndex(index+1):onExit()}>
             {index<lessons.length-1?lessons[index+1].label+' →':exitText+' →'}</button></div>
       </div>

@@ -1,3 +1,4 @@
+import {isLaunchRoster} from './launch-casting'
 import type {Candidate} from '../competition/model'
 import type {DatabaseSync} from 'node:sqlite'
 import {randomBytes,randomUUID,createHash,scrypt as scryptCallback,timingSafeEqual} from 'node:crypto'
@@ -34,7 +35,7 @@ export function trophyCast(id:string,challengeId:string,createdAt:string,publish
   const actor=snapshot.actors[i]
   return actor?[{role:role.name,actor:actor.name,image:actor.image||''}]:[]
  })
- return {id,challengeId,createdAt,published,title:snapshot.challenge.title,picks,pitch:snapshot.pitch||''}
+ return {id,challengeId,createdAt,published,...(!isLaunchRoster(snapshot.challenge)?{archived:true}:{}),title:snapshot.challenge.title,picks,pitch:snapshot.pitch||''}
 }
 export const trophyPageSize=24
 export class TesterStore{
@@ -132,9 +133,10 @@ export class TesterStore{
  competitionCandidates():Candidate[]{
   const rows=this.db.prepare(`SELECT c.id,c.user_id,c.challenge_id,u.username,
     json_extract(c.snapshot,'$.challenge.title') AS title,json_extract(c.snapshot,'$.challenge.season') AS season,
+    json_extract(c.snapshot,'$.challenge.pool') AS pool,json_extract(c.snapshot,'$.challenge.libraryType') AS kind,
     json_extract(c.snapshot,'$.actors[0].name') AS lead,json_extract(c.snapshot,'$.challenge.roles[0].name') AS role
     FROM casts c JOIN users u ON u.id=c.user_id WHERE c.published=1`).all()
-  return rows.map(r=>({id:String(r.id),owner:String(r.user_id),challenge:String(r.challenge_id),name:publicCasterName(String(r.username)),title:String(r.title),season:String(r.season??''),lead:String(r.lead??''),role:String(r.role??'')}))
+  return rows.filter(r=>isLaunchRoster({id:String(r.challenge_id),pool:String(r.pool),libraryType:String(r.kind??'')})).map(r=>({id:String(r.id),owner:String(r.user_id),challenge:String(r.challenge_id),name:publicCasterName(String(r.username)),title:String(r.title),season:String(r.season??''),lead:String(r.lead??''),role:String(r.role??'')}))
  }
  board(challengeId:string, category:BoardCategory, viewer=''):CastRecord[] {
   const entries=this.db.prepare(`

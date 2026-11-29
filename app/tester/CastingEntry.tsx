@@ -1,6 +1,6 @@
 'use client'
 import {useEffect, useMemo, useRef, useState} from 'react'
-import type {Catalogue,Challenge,LibraryTitle} from '../../lib/tester/model'
+import type {Catalogue,LibraryTitle} from '../../lib/tester/model'
 import CastingLibrary, {initialPicker} from './CastingLibrary'
 import TesterApp from './TesterApp'
 import CastingTutorial from './CastingTutorial'
@@ -10,7 +10,6 @@ import {literaryTitles} from '../../lib/tester/books'
 import {starterCatalogue} from '../../lib/tester/starter-catalogue'
 import {useCastingResource} from './useCastingResource'
 
-type Room = 'library'|'guided'
 type Screen = 'starting'|'welcome'|'picker'|'tutorial'|'room'
 const hideSplashKey = 'wilderleague:hide-splash'
 
@@ -24,12 +23,6 @@ function readTitles(body:unknown):LibraryTitle[] {
   if (!Array.isArray(data?.titles)) throw new Error()
   return data.titles
 }
-function readRosters(body:unknown):Challenge[] {
-  const data=body as {challenges:Challenge[]}
-  if (!Array.isArray(data?.challenges) || !data.challenges.length) throw new Error()
-  return data.challenges
-}
-
 type EntryProps = {publicMode:boolean; titlePicker?:boolean; embeddedCatalogue?:Catalogue}
 export default function CastingEntry(props:EntryProps) {
   return <CastingTipsProvider><CastingExperience {...props}/></CastingTipsProvider>
@@ -40,32 +33,26 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
   const [hideSplash,setHideSplash] = useState(false)
   const [roomTutorial,setRoomTutorial] = useState(false)
   const returnScroll=useRef(0)
-  const [mode,setMode] = useState<Room>('library')
   const [selection,setSelection] = useState(initialPicker)
   const [initialTitle,setInitialTitle] = useState('')
   const titleIndex=useCastingResource('/api/preview/titles',!embeddedCatalogue && (screen==='picker'||screen==='room'),readTitles)
   const directory=useCastingResource('/api/preview/actor-directory',!embeddedCatalogue && screen==='room',readDirectory,90000)
-  const features=useCastingResource('/api/preview/challenge-rosters',!embeddedCatalogue && screen==='room' && !!directory.value,readRosters)
   const partial=!embeddedCatalogue && !directory.value
-  const data=useMemo(()=>{
-    if (embeddedCatalogue) return embeddedCatalogue
-    const base=directory.value || starterCatalogue
-    const challenges=features.value?.filter(c=>base.challenges.some(core=>core.id===c.id)||(base.pools[c.id]?.length??0)>=c.roles.length) || base.challenges
-    return {...base,challenges,titles:titleIndex.value || literaryTitles}
-  },[embeddedCatalogue,directory.value,features.value,titleIndex.value])
-  const localShelf=selection.format==='book'||selection.format==='universe'||selection.format==='all'
+  const data=useMemo(()=>embeddedCatalogue || {...(directory.value||starterCatalogue),titles:titleIndex.value||literaryTitles},[embeddedCatalogue,directory.value,titleIndex.value])
+  const localShelf=selection.format==='book'
   const waitingForTitles=!embeddedCatalogue && !titleIndex.value && !localShelf
   const picker={selection,onChange:setSelection,loading:waitingForTitles && !titleIndex.failed,
-    error:waitingForTitles && titleIndex.failed?'The screen titles could not load. You can still cast a book or universe.':'',retry:titleIndex.retry}
+    error:waitingForTitles && titleIndex.failed?'The screen titles could not load. You can still cast a book.':'',retry:titleIndex.retry}
 
   useEffect(() => {
     const params = new URLSearchParams(location.search)
+    if(params.get('format')==='book')setSelection({...initialPicker,format:'book'})
     let skip = false
     try {
       skip = localStorage.getItem(hideSplashKey)==='yes'
     } catch {}
     setHideSplash(skip)
-    if (params.get('cast') || params.get('title') || params.get('board')) {
+    if (params.has('custom') || params.get('cast') || params.get('title') || params.get('board')) {
       setScreen('room')
     } else if (params.get('tutorial')==='1') {
       setScreen('tutorial')
@@ -80,10 +67,9 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
     }
   },[titlePicker])
 
-  function enter(room:Room,slug='') {
+  function enter(slug='') {
     if (new URLSearchParams(location.search).get('tutorial')==='1') history.replaceState(null,'',location.pathname)
     setInitialTitle(slug)
-    setMode(room)
     setScreen('room')
     window.scrollTo(0,0)
   }
@@ -103,14 +89,6 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
     } catch {}
   }
 
-  function selectPath(path:'new'|'expert',slug='') {
-    if (path==='new') {
-      howTo()
-    } else {
-      enter('library',slug)
-    }
-  }
-
   if (screen==='starting') return <div className="splash-boot" aria-label="Opening WilderLeague" aria-busy="true"/>
   if (screen==='welcome') return <div className="tester wl-splash">
     <main className="splash-layout welcome-layout">
@@ -121,7 +99,6 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
           <p className="welcome-lede">Hello, fellow film and book people. I made a game for us.</p>
           <div className="welcome-copy">
             <p>The idea is that you pick an old movie and recast it with actors you think could do a better job.</p>
-            <p>Or maybe do a recast with constraints, like recasting <em>Parks &amp; Rec</em> with Canadian actors (Will Sasso as Ron Swanson? Tatiana Maslany as Leslie Knope?). Or recast <em>The West Wing</em> with actors from the Chuck Lorre Cinematic Universe.</p>
             <p>For the book nerds, you can cast that novel with actors. Ryan Gosling as Sam Vimes from <em>Guards! Guards!</em>? Is Theo James as Rhysand just too obvious?</p>
             <p>So. You pick your cast. And post it to your favourite feed.</p>
           </div>
@@ -129,14 +106,14 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
         <section className="splash-paths" aria-labelledby="welcome-paths-title">
           <h2 id="welcome-paths-title">Ready to cast?</h2>
           <div className="splash-choices">
-            <button type="button" className="welcome-action" onClick={()=>selectPath('new')}>
+            <button type="button" className="welcome-action" onClick={howTo}>
               <span><strong>New here</strong><small>Take the quick tutorial</small></span><span aria-hidden="true">→</span>
             </button>
-            <button type="button" className="welcome-action" onClick={()=>selectPath('expert')}>
-              <span><strong>Casting</strong><small>Enter the casting room</small></span><span aria-hidden="true">→</span>
-            </button>
-            <a href="/weekly-challenges" className="welcome-action">
-              <span><strong>Challenge</strong><small>Casting with a restriction. Mad Men but British. That sort of thing.</small></span><span aria-hidden="true">→</span>
+            <a href="/casting" className="welcome-action">
+              <span><strong>Reboots</strong><small>Recast a movie or TV show.</small></span><span aria-hidden="true">→</span>
+            </a>
+            <a href="/casting?format=book" className="welcome-action">
+              <span><strong>Book Casting</strong><small>Choose actors for the characters in a book.</small></span><span aria-hidden="true">→</span>
             </a>
             <a href="/rate-casts" className="welcome-action">
               <span><strong>Rate Other Casts</strong><small>Two casts. Which one would you watch?</small></span><span aria-hidden="true">→</span>
@@ -145,27 +122,28 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
           <label className="splash-preference"><input type="checkbox" checked={hideSplash} onChange={e=>rememberPreference(e.target.checked)}/>Don’t show this to me again</label>
         </section>
         <BookExampleCast/>
-        <ExampleCasts openTitle={slug=>selectPath('expert',slug)}/>
+        <ExampleCasts openTitle={enter}/>
       </section>
     </main>
   </div>
 
   if (screen==='picker') return <div className="tester wl-splash">
     <main className="splash-layout">
-      <nav className="cast-discovery" aria-label="Casting pages"><a className="entry-back" href="/weekly-challenges">Back to weekly challenges</a><a className="entry-back" href="/rate-casts">Rate Other Casts</a><a className="entry-back" href="/account">Account</a></nav>
+      <nav className="cast-discovery" aria-label="Casting pages"><a className="entry-back" href="/?landing=1">Back to welcome</a><a className="entry-back" href="/rate-casts">Rate Other Casts</a><a className="entry-back" href="/account">Account</a></nav>
       <CastingLibrary {...picker} titles={data.titles||[]} busy={false}
         open={slug=>location.assign('/?title='+encodeURIComponent(slug))}/>
+      <a className="entry-back" href="/?custom=1">Add your own title</a>
     </main>
   </div>
 
-  if (screen==='tutorial') return <CastingTutorial exitText="Start casting" onExit={()=>enter('library')}
-    onWelcome={()=>setScreen('welcome')} onGuided={()=>enter('guided')}/>
-  if (screen==='room' && (mode==='library'||!partial)) return <>
+  if (screen==='tutorial') return <CastingTutorial exitText="Start casting" onExit={()=>enter()}
+    onWelcome={()=>setScreen('welcome')}/>
+  return <>
     <div hidden={roomTutorial}><TesterApp data={data} publicMode={publicMode}
-      initialMode={mode} initialTitle={initialTitle} preferBundledPhotos={!!embeddedCatalogue} partialCatalogue={partial}
-      directoryFailed={directory.failed} retryDirectory={directory.retry} picker={picker} onRoomChange={setMode}
+      initialTitle={initialTitle} preferBundledPhotos={!!embeddedCatalogue} partialCatalogue={partial}
+      directoryFailed={directory.failed} retryDirectory={directory.retry} picker={picker}
       onTutorial={()=>{returnScroll.current=window.scrollY;setRoomTutorial(true);window.scrollTo(0,0)}}
-      retryFeatures={features.failed?features.retry:undefined}/></div>
+      /></div>
     {roomTutorial&&<CastingTutorial exitText="Return to casting" onExit={()=>{
       setRoomTutorial(false)
       requestAnimationFrame(()=>{
@@ -174,10 +152,4 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
       })
     }}/>}
   </>
-  return <div className="tester book-entry">
-    <header><button className="brand plain" onClick={()=>setScreen('welcome')}>WilderLeague</button></header>
-    <main><section className="quick-lesson" aria-live="polite"><h1>Guided casting</h1><p>{directory.failed?'The full actor list could not load.':'Loading actors for your guided challenge…'}</p>
-      {directory.failed&&<button className="primary" onClick={directory.retry}>Try again</button>} <button onClick={()=>enter('library')}>Open the casting room</button> <button className="plain" onClick={()=>setScreen('welcome')}>Back to welcome</button>
-    </section></main>
-  </div>
 }

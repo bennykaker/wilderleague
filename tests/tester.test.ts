@@ -35,6 +35,8 @@ test('accounts, privacy, idempotent votes, boards and ownership',async()=>{
  }finally{s.close()}
 })
 test('HTTP API rejects cross-origin writes and preserves account boundaries',async()=>{
+ const reboot=challenges[1]
+ const input={challengeId:reboot.id,picks:actors.slice(0,reboot.roles.length).map(a=>a.id),pitch:'',publish:false}
  const s=new TesterStore(':memory:'),handle=createTesterApi(s,async()=>catalogue)
  const post=(action:string,body:unknown,cookie='',origin='http://preview.test')=>handle(new Request('http://preview.test/api/preview/'+action,{method:'POST',headers:{origin,'Content-Type':'application/json',cookie},body:JSON.stringify(body)}))
  try{
@@ -62,24 +64,25 @@ test('exports include complete ensemble and render as PNG without actor photos',
 })
 
 test('signed-in ballot requests can switch or clear one vote and reject invalid directions',async()=>{
- const store=new TesterStore(':memory:'),handle=createTesterApi(store,async()=>catalogue)
+ const book={...catalogue.challenges[0],id:'free:test-book',libraryType:'book',pool:'all'}
+ const store=new TesterStore(':memory:'),handle=createTesterApi(store,async()=>catalogue,async()=>book)
  const post=(body:unknown,cookie='')=>handle(new Request('http://preview.test/api/preview/vote',{
    method:'POST',headers:{origin:'http://preview.test','Content-Type':'application/json',cookie},body:JSON.stringify(body)
  }))
  try {
    const owner=await store.register('director','owner password'),voter=await store.register('reader','reader password')
    const cookie='wl_tester_session='+store.session(voter)
-   const cast=store.save(owner,makeSnapshot(input,catalogue),true)
+   const cast=store.save(owner,{...makeSnapshot(input,catalogue),challenge:book},true)
    const ballot={category:'best',id:cast.id}
    assert.equal((await post({...ballot,direction:-1})).status,401)
    assert.equal((await post({...ballot,direction:2},cookie)).status,400)
    assert.equal((await post({...ballot,enabled:true},cookie)).status,200)
    assert.equal((await post({...ballot,direction:-1},cookie)).status,200)
-   const url='http://preview.test/api/preview/board?category=best&challenge='+input.challengeId
+   const url='http://preview.test/api/preview/board?category=best&challenge='+book.id
    const board=await (await handle(new Request(url,{headers:{cookie}}))).json()
    assert.deepEqual(board.casts[0].rating,{up:0,down:1,mine:-1})
    assert.equal((await post({...ballot,direction:0},cookie)).status,200)
-   assert.equal(store.board(input.challengeId,'best')[0].rating!.down,0)
+   assert.equal(store.board(book.id,'best')[0].rating!.down,0)
  } finally {store.close()}
 })
 

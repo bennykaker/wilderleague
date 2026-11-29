@@ -1,12 +1,9 @@
 'use client'
-import {useState} from 'react'
 import ExampleCastMember from './ExampleCastMember'
-import {lorreMadMen} from '../../lib/tester/challenges'
 
 type Pick = {actor:string; role:string; photo:string; credit?:string}
 type Example = {
   id:string
-  label:string
   title:React.ReactNode
   pitch:string
   slug:string
@@ -27,9 +24,8 @@ const bookExample = {
   ],
 }
 
-const examples:Example[] = [
-  {
-    id:'cheers', label:'Cheers', title:<>The <em>Cheers</em> reboot</>,
+const example:Example = {
+    id:'cheers', title:<>The <em>Cheers</em> reboot</>,
     pitch:'Sam thinks he can charm his way out of reading Diane’s favourite novel. Carla has already read it and is saving the ending for the worst possible moment.',
     slug:'cheers', action:'Recast Cheers',
     picks:[
@@ -40,21 +36,7 @@ const examples:Example[] = [
       {actor:'Richard Kind', role:'Cliff Clavin', photo:'yWmuVQeQUzb5OSMVDoWkR0IylCK'},
       {actor:'Stephen Root', role:'Coach Ernie Pantusso', photo:'2Zwi6AydqQQ9InVdhjYcfJXNzkp'},
     ],
-  },
-  {
-    id:'mad-men', label:'Mad Men', title:<><em>Mad Men</em> with Chuck Lorre actors</>,
-    pitch:'Only actors from Chuck Lorre shows. Ashton Kutcher pitches the ad. Melanie Lynskey quietly fixes it. Allison Janney takes the client to lunch and comes back with a boat.',
-    slug:lorreMadMen.id, action:'Try the Chuck Lorre challenge',
-    picks:[
-      {actor:'Ashton Kutcher', role:'Don Draper', photo:'qJlM29jTncF9GpmE0PPVwbp5iPB', credit:'Walden Schmidt · Two and a Half Men'},
-      {actor:'Melanie Lynskey', role:'Peggy Olson', photo:'kzrWI1sTgnA0H7TCIKzDOUtOW4n', credit:'Rose · Two and a Half Men'},
-      {actor:'Allison Janney', role:'Roger Sterling', photo:'hpBKWV1jjoXQbr1s0iUZTSvw582', credit:'Bonnie Plunkett · Mom'},
-      {actor:'Jaime Pressly', role:'Joan Holloway', photo:'cPS3VVmV0syoWn14W3AY7ALgtFV', credit:'Jill Kendall · Mom'},
-      {actor:'Simon Helberg', role:'Pete Campbell', photo:'zGrQSfQEw0vO6otWdSXiBHfwv7S', credit:'Howard Wolowitz · The Big Bang Theory'},
-      {actor:'Kaley Cuoco', role:'Betty Draper', photo:'c01Ma8Jrr2OJ6uoikPwDK34Y8eK', credit:'Penny · The Big Bang Theory'},
-    ],
-  },
-]
+}
 
 function CastLineup({picks}:{picks:Pick[]}) {
   return <ul className="example-lineup">
@@ -74,21 +56,12 @@ export function BookExampleCast() {
 }
 
 export default function ExampleCasts({openTitle}:{openTitle:(slug:string)=>void}) {
-  const [example,setExample]=useState(examples[0])
   return <section id="example-casts" className="example-casts" aria-labelledby="example-casts-heading">
     <h2 id="example-casts-heading">Recasts We Did</h2>
-    <div className="example-selector" role="group" aria-label="Choose an example cast">
-      {examples.map(item=><button key={item.id} type="button" aria-pressed={item.id===example.id}
-        aria-controls="example-cast-sheet" onClick={()=>setExample(item)}>{item.label}</button>)}
-    </div>
     <article key={example.id} id="example-cast-sheet" className={'example-sheet sheet-'+example.id}>
       <h3>{example.title}</h3>
-      <CastLineup picks={example.picks.slice(0,3)}/>
+      <CastLineup picks={example.picks}/>
       <p className="example-pitch">{example.pitch}</p>
-      <details className="example-remaining">
-        <summary><span className="more-picks">See all {example.picks.length} roles</span><span className="fewer-picks">Show the first three</span></summary>
-        <CastLineup picks={example.picks.slice(3)}/>
-      </details>
       <button className="example-play" type="button" onClick={()=>openTitle(example.slug)}>{example.action}</button>
     </article>
   </section>

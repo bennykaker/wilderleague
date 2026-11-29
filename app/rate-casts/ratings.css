@@ -1,14 +1,10 @@
 .cast-pages .ratings-link{display:inline-flex;align-items:center;min-height:44px;color:var(--lavender);font-weight:700;text-underline-offset:4px}
-.rating-buttons{display:grid;gap:8px;margin-top:auto;padding-top:14px}
-.rating-buttons button,.rating-filters button{min-height:44px}
-.rating-buttons [aria-pressed=true],.rating-filters [aria-pressed=true]{border-color:var(--lavender);background:#4e325f;color:#fff}
-.tester .rating-hint{color:#d7cbde;margin-top:14px;font-size:.95rem}
-.rating-filters{display:flex;flex-wrap:wrap;gap:8px}
+.rating-pick{margin-top:auto;padding-top:14px}
+.rating-pick button{width:100%;min-height:44px}
 .cast-rankings{counter-reset:rank;list-style:none;padding:0;margin:20px 0}
 .cast-rankings li{counter-increment:rank;display:grid;grid-template-columns:2.5ch minmax(0,1fr) auto;align-items:center;gap:14px;border-bottom:1px solid var(--rule);padding:14px 0}
 .cast-rankings li::before{content:counter(rank);color:var(--lavender);font:1.6rem Georgia,serif}
 .cast-rankings a{color:var(--ink);text-underline-offset:4px}.cast-rankings small{display:block;color:var(--lavender);margin-top:3px}
 .cast-pages .rating-empty{margin:24px 0;padding:22px 0;border-block:1px solid var(--rule)}
-.tester .rating-expand{margin:0 0 14px}
 .house-results{margin:24px 0}.house-results summary{cursor:pointer;font-weight:700;padding-block:8px}
 .ranking-lead{display:block;margin-top:3px}

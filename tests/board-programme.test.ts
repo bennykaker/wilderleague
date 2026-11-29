@@ -17,20 +17,20 @@ test('the weekly reboot changes on Monday UTC and archived boards keep their ori
   assert.equal(programmeRoster(next.id,sunday),undefined)
   assert.equal(programmeRoster('weekly:2026-11-17',monday),undefined)
   assert.equal(pastReboots(monday)[0].id,first.id)
-  assert.ok(hasLeaderboard(programmeRoster(first.id,sunday)))
+  assert.equal(hasLeaderboard(programmeRoster(first.id,sunday)),false)
 })
-test('ranked TV listings always have identified roles and a restricted pool',()=>{
+test('archived TV challenges retain their roster and only books have title leaderboards',()=>{
   assert.equal(new Set(tvStunts.map(s=>s.id)).size,tvStunts.length)
   for(const show of tvStunts){
     const roster=programmeRoster(show.id)!
     assert.ok(roster.roles.length)
     assert.ok(roster.poolSourceId)
-    assert.equal(hasLeaderboard(roster),true)
+    assert.equal(hasLeaderboard(roster),false)
     assert.equal(hasLeaderboard({...roster,id:'free:'+show.id,pool:'all'}),false)
     assert.equal(hasLeaderboard({...roster,id:'free:book',libraryType:'book',pool:'all'}),true)
   }
 })
-test('stunt board API validates entry eligibility from the source actor pool',async()=>{
+test('a retired stunt board accepts no new entries or votes',async()=>{
   const board=programmeRoster('stunt:cheers')!,store=new TesterStore(':memory:')
   const actors=Array.from({length:board.roles.length+1},(_,i)=>({id:'a'+i,name:'Actor '+i,image:'',knownFor:'',biography:'',nationality:'',gender:''}))
   const picks=actors.slice(0,-1).map(a=>a.id)
@@ -40,9 +40,9 @@ test('stunt board API validates entry eligibility from the source actor pool',as
     const user=await store.register('editor','test-password'),cookie='wl_tester_session='+store.session(user)
     const handle=createTesterApi(store,async()=>catalogue)
     const save=(ids:string[])=>handle(new Request('http://test/api/preview/save',{method:'POST',headers:{origin:'http://test','content-type':'application/json',cookie},body:JSON.stringify({challengeId:board.id,picks:ids,pitch:'',publish:false})}))
-    assert.equal((await save(picks)).status,200)
-    assert.equal((await save([...picks.slice(1),actors.at(-1)!.id])).status,400)
-    assert.equal((await handle(new Request('http://test/api/preview/board?challenge=stunt%3Acheers&category=best'))).status,200)
+    assert.equal((await save(picks)).status,410)
+    assert.equal((await save([...picks.slice(1),actors.at(-1)!.id])).status,410)
+    assert.equal((await handle(new Request('http://test/api/preview/board?challenge=stunt%3Acheers&category=best'))).status,410)
   }finally{store.close()}
 })
 
@@ -71,7 +71,7 @@ test('featured House casts require a credit in the specified universe, including
   assert.deepEqual(challengeActorIds(cat,{...board,pool:'all'}),everyId)
 })
 
-test('a previously submitted out-of-universe lineup is omitted from its House leaderboard',async()=>{
+test('archived House lineups remain readable and are excluded from the voting pool',async()=>{
   const board=programmeRoster('stunt:the-west-wing')!,store=new TesterStore(':memory:')
   const member={id:'tmdb:60632',name:'Rebecca Wisocky',image:'',knownFor:'Ghosts (US)',biography:'',nationality:''}
   const outsider={...member,id:'old-tag',name:'Actor without a Lorre credit'}
@@ -82,7 +82,9 @@ test('a previously submitted out-of-universe lineup is omitted from its House le
     const eligible=save(member),old=save(outsider)
     const api=createTesterApi(store,async()=>catalogue)
     const response=await api(new Request('http://test/api/preview/board?challenge=stunt%3Athe-west-wing&category=best'))
-    assert.deepEqual((await response.json()).casts.map((cast:{id:string})=>cast.id),[eligible.id])
+    assert.equal(response.status,410)
+    assert.deepEqual(store.competitionCandidates(),[])
+    assert.ok(store.cast(eligible.id,owner.id))
     assert.ok(store.cast(old.id,owner.id))
   }finally{store.close()}
 })

@@ -1,3 +1,4 @@
+import {isLaunchRoster} from './launch-casting'
 import type {Candidate} from '../competition/model'
 import {houseId,weeklySource} from './board-programme'
 import starters from '../../data/featured-starters.json'
@@ -73,19 +74,20 @@ export class HostedStore{
  }
  async competitionCandidates():Promise<Candidate[]>{
   const cache=process.env.WL_CLOUDFLARE==='1'?await caches.open('wilderleague-rating-field'):null
-  const key='https://www.wilderleague.com/__worker-cache/public-rating-field-v2'
+  const key='https://www.wilderleague.com/__worker-cache/public-rating-field-v3'
   const hit=await cache?.match(key)
   if(hit)return hit.json() as Promise<Candidate[]>
   const candidates:Candidate[]=[]
   const size=500
   let after=''
   for(;;){
-   let query=this.client.from('wl_beta_casts').select('id,user_id,challenge_id,title:snapshot->challenge->>title,season:snapshot->challenge->>season,lead:snapshot->actors->0->>name,role:snapshot->challenge->roles->0->>name,account:wl_beta_users!wl_beta_casts_user_id_fkey(username)')
+   let query=this.client.from('wl_beta_casts').select('id,user_id,challenge_id,title:snapshot->challenge->>title,season:snapshot->challenge->>season,pool:snapshot->challenge->>pool,kind:snapshot->challenge->>libraryType,lead:snapshot->actors->0->>name,role:snapshot->challenge->roles->0->>name,account:wl_beta_users!wl_beta_casts_user_id_fkey(username)')
     .eq('published',true).order('id').limit(size)
    if(after)query=query.gt('id',after)
    const {data,error}=await query
    if(error)throw new StoreError('Public casts could not be loaded.',503)
    for(const row of data){
+    if(!isLaunchRoster({id:row.challenge_id,pool:String(row.pool),libraryType:String(row.kind??'')}))continue
     const account=Array.isArray(row.account)?row.account[0]:row.account
     candidates.push({id:row.id,owner:row.user_id,challenge:row.challenge_id,title:String(row.title),season:String(row.season??''),lead:String(row.lead??''),role:String(row.role??''),name:publicCasterName(account.username)})
    }

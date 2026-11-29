@@ -49,7 +49,7 @@ export default function TrophyRoom({username=''}:{username?:string}){
         <h3><a href={c.published?'/cast/'+encodeURIComponent(c.id):'/tester?cast='+encodeURIComponent(c.id)}>{c.title}</a></h3>
         <ul>{c.picks.slice(0,3).map(p=><li key={p.role}><strong>{p.actor}</strong> as {p.role}</li>)}</ul>
         {c.picks.length>3&&<a href={c.published?'/cast/'+encodeURIComponent(c.id):'/tester?cast='+encodeURIComponent(c.id)}>See all {c.picks.length} roles</a>}
-        {room.own&&!c.published&&<button className="primary" disabled={!!busy} onClick={()=>enter(c.id)}>{busy===c.id?'Publishing…':'Open to public voting'}</button>}
+        {room.own&&!c.published&&!c.archived&&<button className="primary" disabled={!!busy} onClick={()=>enter(c.id)}>{busy===c.id?'Publishing…':'Open to public voting'}</button>}
       </article>)}</div>
       {room.more&&<button className="all-roles" disabled={!!busy} onClick={more}>Show older casts</button>}
     </>}
