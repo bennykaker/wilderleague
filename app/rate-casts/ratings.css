@@ -10,3 +10,5 @@
 .cast-rankings a{color:var(--ink);text-underline-offset:4px}.cast-rankings small{display:block;color:var(--lavender);margin-top:3px}
 .cast-pages .rating-empty{margin:24px 0;padding:22px 0;border-block:1px solid var(--rule)}
 .tester .rating-expand{margin:0 0 14px}
+.house-results{margin:24px 0}.house-results summary{cursor:pointer;font-weight:700;padding-block:8px}
+.ranking-lead{display:block;margin-top:3px}

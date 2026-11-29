@@ -95,16 +95,20 @@ export async function recordRating(store:Store,member:string,guest:string,body:R
   return {saved:true}
 }
 export async function bestCastRoom(store:Store):Promise<Room>{
-  const [entries,{ranks}]=await Promise.all([store.competitionCandidates(),ballot({type:'rank'})])
+  const {ranks}=await ballot({type:'rank'})
+  if(!ranks?.length)return {best:[],hear:[],house:[]}
+  const entries=await store.competitionCandidates()
   const byId=new Map(entries.map(c=>[c.id,c]))
   const rows:RoomRow[]=(ranks??[]).flatMap(rank=>{
     const entry=byId.get(rank.id)
     if(!entry)return []
     const house=entry.owner===houseId
-    return [{...rank,title:entry.title,name:house?'House cast':entry.name,house}]
+    return [{...rank,title:entry.title,lead:entry.lead,role:entry.role,name:house?'House cast':entry.name,house}]
   })
+  const winners=rows.filter(r=>r.wins>0).sort((a,b)=>b.wins-a.wins||a.played-b.played||a.id.localeCompare(b.id))
   return {
-    best:rows.filter(r=>!r.house&&r.wins>0).sort((a,b)=>b.wins-a.wins||a.played-b.played||a.id.localeCompare(b.id)).slice(0,50),
+    best:winners.filter(r=>!r.house).slice(0,50),
+    house:winners.filter(r=>r.house).slice(0,10),
     hear:rows.filter(r=>r.hear>0).sort((a,b)=>b.hear-a.hear||a.id.localeCompare(b.id)).slice(0,50)
   }
 }

@@ -72,20 +72,27 @@ export class HostedStore{
   return {member,casts,more:data.length>trophyPageSize}
  }
  async competitionCandidates():Promise<Candidate[]>{
+  const cache=process.env.WL_CLOUDFLARE==='1'?await caches.open('wilderleague-rating-field'):null
+  const key='https://www.wilderleague.com/__worker-cache/public-rating-field-v2'
+  const hit=await cache?.match(key)
+  if(hit)return hit.json() as Promise<Candidate[]>
   const candidates:Candidate[]=[]
   const size=500
   let after=''
   for(;;){
-   let query=this.client.from('wl_beta_casts').select('id,user_id,challenge_id,title:snapshot->challenge->>title,season:snapshot->challenge->>season,account:wl_beta_users!wl_beta_casts_user_id_fkey(username)')
+   let query=this.client.from('wl_beta_casts').select('id,user_id,challenge_id,title:snapshot->challenge->>title,season:snapshot->challenge->>season,lead:snapshot->actors->0->>name,role:snapshot->challenge->roles->0->>name,account:wl_beta_users!wl_beta_casts_user_id_fkey(username)')
     .eq('published',true).order('id').limit(size)
    if(after)query=query.gt('id',after)
    const {data,error}=await query
    if(error)throw new StoreError('Public casts could not be loaded.',503)
    for(const row of data){
     const account=Array.isArray(row.account)?row.account[0]:row.account
-    candidates.push({id:row.id,owner:row.user_id,challenge:row.challenge_id,title:String(row.title),season:String(row.season??''),name:publicCasterName(account.username)})
+    candidates.push({id:row.id,owner:row.user_id,challenge:row.challenge_id,title:String(row.title),season:String(row.season??''),lead:String(row.lead??''),role:String(row.role??''),name:publicCasterName(account.username)})
    }
-   if(data.length<size)return candidates
+   if(data.length<size){
+    if(cache)await cache.put(key,Response.json(candidates,{headers:{'Cache-Control':'public, max-age=60'}}))
+    return candidates
+   }
    after=data[data.length-1].id
   }
  }

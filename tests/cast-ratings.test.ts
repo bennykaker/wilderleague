@@ -57,6 +57,7 @@ test('head-to-head ballots and Hear Me Out each feed their own public rankings',
     assert.equal((await post({...pickHouse,type:'choose'},viewer)).status,200)
     assert.equal((await post({...pickHouse,type:'hear',enabled:true},viewer)).status,200)
     assert(!(await room()).best.some(c=>c.house))
+    assert.deepEqual((await room()).house.map(c=>[c.id,c.wins]),[[house.id,1]])
     assert.equal((await room()).hear[0].house,true)
   }finally{store.close();process.chdir(cwd);rmSync(dir,{recursive:true,force:true})}
 })

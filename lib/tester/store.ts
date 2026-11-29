@@ -131,9 +131,10 @@ export class TesterStore{
  }
  competitionCandidates():Candidate[]{
   const rows=this.db.prepare(`SELECT c.id,c.user_id,c.challenge_id,u.username,
-    json_extract(c.snapshot,'$.challenge.title') AS title,json_extract(c.snapshot,'$.challenge.season') AS season
+    json_extract(c.snapshot,'$.challenge.title') AS title,json_extract(c.snapshot,'$.challenge.season') AS season,
+    json_extract(c.snapshot,'$.actors[0].name') AS lead,json_extract(c.snapshot,'$.challenge.roles[0].name') AS role
     FROM casts c JOIN users u ON u.id=c.user_id WHERE c.published=1`).all()
-  return rows.map(r=>({id:String(r.id),owner:String(r.user_id),challenge:String(r.challenge_id),name:publicCasterName(String(r.username)),title:String(r.title),season:String(r.season??'')}))
+  return rows.map(r=>({id:String(r.id),owner:String(r.user_id),challenge:String(r.challenge_id),name:publicCasterName(String(r.username)),title:String(r.title),season:String(r.season??''),lead:String(r.lead??''),role:String(r.role??'')}))
  }
  board(challengeId:string, category:BoardCategory, viewer=''):CastRecord[] {
   const entries=this.db.prepare(`
