@@ -135,7 +135,7 @@ function CastingExperience({publicMode,titlePicker=false,embeddedCatalogue}:Entr
             <button type="button" className="welcome-action" onClick={()=>selectPath('expert')}>
               <span><strong>Casting</strong><small>Enter the casting room</small></span><span aria-hidden="true">→</span>
             </button>
-            <a href="/weekly-challenges" className="welcome-action welcome-next">
+            <a href="/weekly-challenges" className="welcome-action">
               <strong>Challenge</strong><span aria-hidden="true">→</span>
             </a>
           </div>

@@ -51,9 +51,6 @@ body:has(.tester), body:has(.splash-boot) { margin:0; background:#09090b; }
 .welcome-action strong + small,.welcome-action small + strong { margin-top:3px; }
 .welcome-action [aria-hidden] { flex:none; font:normal 26px/1 system-ui,sans-serif; }
 .tester .welcome-action:hover { background:#36293e; border-color:#d0a9ea; }
-.tester .welcome-next { min-height:84px; color:#231332; background:#dec2ff; border-color:#ead7ff; }
-.tester .welcome-next small { color:#573b6e; }
-.tester .welcome-next:hover { background:#ead8ff; border-color:#fff1ff; }
 .tester .welcome-action:focus-visible { outline:3px solid var(--focus); outline-offset:3px; }
 .tester .splash-preference { display:flex; align-items:center; gap:9px; min-height:32px; margin:6px 0 0; color:var(--muted); font-size:13px; font-weight:400; cursor:pointer; }
 .tester .splash-preference input { flex:none; width:16px; height:16px; margin:0; accent-color:#a78bfa; }
