@@ -4,6 +4,7 @@ import {useCallback,useEffect,useRef,useState} from 'react'
 import {castingRule} from '../../lib/tester/launch-casting'
 import {MatchQueue} from '../../lib/competition/match-queue'
 import type {BookOption,Match,MatchPage,MatchBatch,RatingFormat} from '../../lib/competition/model'
+import CastComparison from './CastComparison'
 import ActorPortrait from '../tester/ActorPortrait'
 import MemberSignIn from '../tester/MemberSignIn'
 import {gameRequest} from '../throwdown/client'
@@ -95,11 +96,16 @@ export default function RateCasts({format}:{format:RatingFormat}){
     if(!page?.signedIn)setPendingPick(cast)
     else if(match)void submit(cast,match)
   }
+  const upcomingPortraits=new Map<string,{name:string;src?:string}>()
+  for(const round of warm)for(const card of round.cards)for(const pick of card.picks.slice(0,2)){
+    upcomingPortraits.set(pick.image||pick.actor,{name:pick.actor,src:pick.image})
+    if(pick.originalActor)upcomingPortraits.set(pick.originalImage||pick.originalActor,{name:pick.originalActor,src:pick.originalImage})
+  }
   const alert=message&&<p role="alert">{message}</p>
   return <>
     <span className="rating-receipt" role="status">{receipt}</span>
-    {warm.length>0&&<div hidden aria-hidden="true">{warm.flatMap(round=>round.cards.flatMap(card=>
-      card.picks.slice(0,2).map((pick,i)=><ActorPortrait key={round.ticket+card.id+i} compact eager name={pick.actor} src={pick.image}/>)))}</div>}
+    {upcomingPortraits.size>0&&<div hidden aria-hidden="true">{[...upcomingPortraits].map(([key,portrait])=>
+      <ActorPortrait key={key} compact eager {...portrait}/>)}</div>}
     {format==='books'&&page&&<BookFinder books={page.books} disabled={busy} choose={key=>{setReceipt('');void next(skipped,key,true)}}/>}
     {busy&&!match?<p role="status">Finding two casts…</p>:!match?<section aria-live="polite">{alert}{page?
       <><h2 ref={heading} tabIndex={-1}>{requested?'No more pairs for this book.':skipped.length?'No more titles to show.':'You’re all caught up.'}</h2>
@@ -113,21 +119,7 @@ export default function RateCasts({format}:{format:RatingFormat}){
       <button className="skip-title" type="button" disabled={busy} onClick={()=>changeSkipped([...new Set([...skipped,match.titleKey])])}>{loading?'Finding two casts…':skipText[match.medium]}</button>
     </div>
     <p>{castingRule} Casters can submit after one pick.</p>
-    <div className="duel-grid" id="compared-casts">{match.cards.map((card,i)=>{
-      const letter=i===0?'A':'B'
-      return <article key={card.id} className="duel-card" aria-label={'Cast '+letter}>
-        <h3>Cast {letter}</h3><p className="duel-byline">{card.house?'House cast':('Cast by '+card.name)} · {card.picks.length} of {card.roleCount} {card.roleCount===1?'role':'roles'} cast</p>
-        <ul className="duel-credits">{card.picks.map((pick,k)=><li key={k}>
-          <ActorPortrait compact className="duel-photo" name={pick.actor} src={pick.image}/>
-          <span><small>{pick.role}</small><strong>{pick.actor}</strong></span>
-        </li>)}</ul>
-        {!card.house&&card.pitch&&<blockquote>{card.pitch}</blockquote>}
-        <div className="rating-pick">
-          <button type="button" className="primary" disabled={busy||stale} onClick={()=>pick(card.id)}>
-            Pick cast {letter}</button>
-        </div>
-      </article>
-    })}</div>
+    <CastComparison match={match} disabled={busy||stale} choose={pick}/>
     {alert}{stale&&<div className="round-controls">
       <button type="button" className="primary" disabled={busy} onClick={()=>void next(skipped,requested,true)}>Load another pair →</button>
     </div>}

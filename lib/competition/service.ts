@@ -148,7 +148,7 @@ export async function bestCastRoom(store:Store):Promise<Room>{
     const entry=byId.get(rank.id)
     if(!entry)return []
     const house=entry.owner===houseId
-    return [{...rank,title:entry.title,lead:entry.lead,role:entry.role,name:house?'House cast':entry.name,house}]
+    return [{...rank,title:entry.title,lead:entry.lead,role:entry.role,image:entry.image,originalActor:entry.originalActor,originalImage:entry.originalImage,name:house?'House cast':entry.name,house}]
   })
   const winners=rows.filter(r=>r.wins>0).sort((a,b)=>b.wins-a.wins||a.played-b.played||a.id.localeCompare(b.id))
   return {

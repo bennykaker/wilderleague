@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import CastCredit from '../tester/CastCredit'
+import type {Pick as CastPick} from '../../lib/throwdown/model'
 
 type HofEntry = {
   id: string
@@ -14,7 +16,7 @@ type HofEntry = {
   cast_name: string | null
   ai_score: number
   quality_score: number
-  ai_summary: string | null
+  credits: CastPick[]
   created_at: string
   username: string | null
 }
@@ -30,7 +32,6 @@ function ScoreChip({ label, value, color }: { label: string; value: number; colo
 
 function HofCard({ entry, rank }: { entry: HofEntry; rank: number }) {
   const [expanded, setExpanded] = useState(false)
-  const roles = Object.entries(entry.selections)
   const overBudget = entry.total_cost > entry.budget
   const mainScore = entry.ai_score
   const date = new Date(entry.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -96,12 +97,7 @@ function HofCard({ entry, rank }: { entry: HofEntry; rank: number }) {
         </div>
       </div>
 
-      {/* Marlowe verdict */}
-      {entry.ai_summary && (
-        <div style={{ padding: '0 16px 10px', fontSize: '12px', color: '#71717a', fontStyle: 'italic', lineHeight: 1.4 }}>
-          "{entry.ai_summary}"
-        </div>
-      )}
+
 
       {/* Expand / cast list */}
       <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', padding: '8px 16px' }}>
@@ -109,17 +105,11 @@ function HofCard({ entry, rank }: { entry: HofEntry; rank: number }) {
           onClick={() => setExpanded(!expanded)}
           style={{ background: 'none', border: 'none', color: '#52525b', fontSize: '12px', cursor: 'pointer', padding: 0 }}
         >
-          {expanded ? '▲ Hide cast' : `▼ See cast (${roles.length} roles)`}
+          {expanded ? '▲ Hide cast' : `▼ See cast (${entry.credits.length} roles)`}
         </button>
         {expanded && (
           <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            {roles.map(([role, actor]) => (
-              <div key={role} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
-                <div style={{ fontSize: '12px', color: '#52525b', flexShrink: 0 }}>{role}</div>
-                <div style={{ height: '1px', flex: 1, background: 'rgba(255,255,255,0.05)' }} />
-                <div style={{ fontSize: '13px', fontWeight: 600, color: '#e2e8f0', flexShrink: 0 }}>{actor}</div>
-              </div>
-            ))}
+            {entry.credits.map(pick=><CastCredit key={pick.role} pick={pick}/>)}
           </div>
         )}
       </div>

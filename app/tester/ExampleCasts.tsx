@@ -1,7 +1,7 @@
 'use client'
 import ExampleCastMember from './ExampleCastMember'
 
-type Pick = {actor:string; role:string; photo:string; credit?:string}
+type Pick = {actor:string; role:string; photo:string; credit?:string;originalActor?:string}
 type Example = {
   id:string
   title:React.ReactNode
@@ -26,19 +26,19 @@ const example:Example = {
     id:'cheers', title:<>The <em>Cheers</em> reboot</>,
     slug:'cheers', action:'Recast Cheers',
     picks:[
-      {actor:'Jake Johnson', role:'Sam Malone', photo:'3UNfW2qZgRkW81neNVfQvaRC92K'},
-      {actor:'Jodie Comer', role:'Diane Chambers', photo:'ye7rdpq4KY7c0OqfRqeWMUZaneb'},
-      {actor:'Natasha Lyonne', role:'Carla Tortelli', photo:'2QJoTBEIeYyjGSDot9qxv2ayPH3'},
-      {actor:'David Harbour', role:'Norm Peterson', photo:'qMFtMWlYVtFVyBoBhX5IoA5sN5a'},
-      {actor:'Richard Kind', role:'Cliff Clavin', photo:'yWmuVQeQUzb5OSMVDoWkR0IylCK'},
-      {actor:'Stephen Root', role:'Coach Ernie Pantusso', photo:'2Zwi6AydqQQ9InVdhjYcfJXNzkp'},
+      {actor:'Jake Johnson', role:'Sam Malone', originalActor:'Ted Danson', photo:'3UNfW2qZgRkW81neNVfQvaRC92K'},
+      {actor:'Jodie Comer', role:'Diane Chambers', originalActor:'Shelley Long', photo:'ye7rdpq4KY7c0OqfRqeWMUZaneb'},
+      {actor:'Natasha Lyonne', role:'Carla Tortelli', originalActor:'Rhea Perlman', photo:'2QJoTBEIeYyjGSDot9qxv2ayPH3'},
+      {actor:'David Harbour', role:'Norm Peterson', originalActor:'George Wendt', photo:'qMFtMWlYVtFVyBoBhX5IoA5sN5a'},
+      {actor:'Richard Kind', role:'Cliff Clavin', originalActor:'John Ratzenberger', photo:'yWmuVQeQUzb5OSMVDoWkR0IylCK'},
+      {actor:'Stephen Root', role:'Coach Ernie Pantusso', originalActor:'Nicholas Colasanto', photo:'2Zwi6AydqQQ9InVdhjYcfJXNzkp'},
     ],
 }
 
 function CastLineup({picks}:{picks:Pick[]}) {
   return <ul className="example-lineup">
     {picks.map(pick=><ExampleCastMember key={pick.role} actor={pick.actor} role={pick.role}
-      image={'/actor-portraits/'+pick.photo+'.webp'} credit={pick.credit}/>)}
+      image={'/actor-portraits/'+pick.photo+'.webp'} credit={pick.credit} originalActor={pick.originalActor}/>)}
   </ul>
 }
 

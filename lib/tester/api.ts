@@ -136,7 +136,7 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
    const existing=await store.cast(body.id,owner.id);if(!existing||existing.ownerId!==owner.id)throw new StoreError('Cast not found.',404)
    const c=existing.snapshot.challenge
    if(!isLaunchRoster(c))throw new StoreError('This cast is archived.',410)
-   const candidate={challengeId:c.id,roleIds:c.roles.map(r=>r.id),picks:existing.snapshot.actors.map(a=>a.id),pitch:existing.snapshot.pitch,publish:true,custom:{title:c.title,kind:c.season.split(' ')[1],roles:(existing.snapshot.rosterRoles||c.roles).map(r=>r.name)}}
+   const candidate={challengeId:c.id,roleIds:c.roles.map(r=>r.id),picks:existing.snapshot.actors.map(a=>a.id),pitch:existing.snapshot.pitch,publish:true,custom:{title:c.title,kind:c.season.split(' ')[1],roles:(existing.snapshot.rosterRoles||c.roles).map(r=>r.name),originals:(existing.snapshot.rosterRoles||c.roles).map(r=>r.originalActor)}}
    const cat=await castCatalogue(candidate);try{validateCast(candidate,cat)}catch{throw new StoreError('This saved cast has choices that are no longer eligible. Open it and choose replacements before sharing.')}
    const id=body.id
    return json({cast:await store.publish(owner,id)})

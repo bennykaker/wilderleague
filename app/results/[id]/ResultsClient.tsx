@@ -1,11 +1,15 @@
 'use client'
 
+import CastCredit from '../../tester/CastCredit'
 import { useState, useEffect } from 'react'
 
 type CastItem = {
   role: string
   tier: string
   actor: string
+  image:string
+  originalActor:string
+  originalImage:string
   cost: number
 }
 
@@ -13,7 +17,6 @@ type Props = {
   submissionId: string
   movieTitle: string
   movieSlug: string
-  summary: string
   greenLight: number
   quality: number
   award: string | null
@@ -138,13 +141,13 @@ function ScoreCard({ label, value, type, phase, myPhase, emoji }: {
 }
 
 export default function ResultsClient({
-  movieTitle, movieSlug, summary, greenLight, quality, award, cast, budget, spent, isMember = false, scored = true, submissionId,
+  movieTitle, movieSlug, greenLight, quality, award, cast, budget, spent, isMember = false, scored = true, submissionId,
 }: Props) {
   const [phase, setPhase] = useState(0)
   const [scoredState, setScoredState] = useState(scored)
   const [retrying, setRetrying] = useState(false)
   const [retryError, setRetryError] = useState<string | null>(null)
-  const [liveScores, setLiveScores] = useState<{ greenLight: number; quality: number; summary: string; award: string | null } | null>(null)
+  const [liveScores, setLiveScores] = useState<{ greenLight: number; quality: number; award: string | null } | null>(null)
   const overBudget = spent > budget
 
   async function handleRetry() {
@@ -161,7 +164,6 @@ export default function ResultsClient({
       setLiveScores({
         greenLight: data.green_light_score,
         quality: data.quality_score,
-        summary: data.summary,
         award: data.award,
       })
       setScoredState(true)
@@ -178,7 +180,6 @@ export default function ResultsClient({
 
   const gl = liveScores?.greenLight ?? greenLight
   const q = liveScores?.quality ?? quality
-  const verdict = liveScores?.summary ?? summary
   const activeAward = liveScores?.award ?? award
 
   useEffect(() => {
@@ -248,8 +249,7 @@ export default function ResultsClient({
               </div>
               <div style={{ fontSize: '11px', color: '#52525b', fontVariantNumeric: 'tabular-nums' }}>${item.cost}M</div>
             </div>
-            <div style={{ fontSize: '13px', fontWeight: 700, color: '#f1f5f9', marginBottom: '1px' }}>{item.actor}</div>
-            <div style={{ fontSize: '11px', color: '#71717a' }}>as {item.role}</div>
+            <CastCredit pick={item}/>
           </div>
         ))}
       </div>
@@ -329,19 +329,9 @@ export default function ResultsClient({
           </div>
         )}
 
-        {/* Marlowe verdict + links */}
+        {/* Links */}
         {scoredState && phase >= 3 && (
           <div style={{ animation: 'fadeUp 0.5s ease both', width: '100%', display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '4px' }}>
-            <div style={{
-              background: '#111115',
-              border: '1px solid rgba(255,255,255,0.06)',
-              borderRadius: '14px',
-              padding: '20px 24px',
-            }}>
-              <div style={{ fontSize: '11px', letterSpacing: '0.1em', textTransform: 'uppercase', color: '#52525b', fontWeight: 700, marginBottom: '8px' }}>AI verdict</div>
-              <div style={{ fontSize: '16px', fontStyle: 'italic', color: '#cbd5e1', lineHeight: 1.6 }}>"{verdict}"</div>
-            </div>
-
             <div style={{ display: 'flex', gap: '10px' }}>
               <a href={`/${movieSlug}/casts`} style={{
                 flex: 1,

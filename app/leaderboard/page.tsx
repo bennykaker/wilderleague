@@ -26,7 +26,7 @@ export default async function LeaderboardPage() {
   // Top 50 scored submissions, ordered by composite score
   const { data: rows } = await supabase
     .from('submissions')
-    .select('id, username, movie_slug, ai_summary, green_light_score, quality_score, award, created_at')
+    .select('id, username, movie_slug, green_light_score, quality_score, award, created_at')
     .eq('scored', true)
     .not('username', 'is', null)
     .order('green_light_score', { ascending: false })
@@ -103,11 +103,6 @@ export default async function LeaderboardPage() {
                       <div style={{ fontSize: '12px', color: '#52525b', marginTop: '3px' }}>
                         by @{entry.username}
                       </div>
-                      {entry.ai_summary && (
-                        <div style={{ fontSize: '13px', color: '#a1a1aa', marginTop: '5px', fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          "{entry.ai_summary}"
-                        </div>
-                      )}
                     </div>
 
                     {/* Scores */}

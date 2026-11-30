@@ -2,12 +2,14 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import CastCredit from '../tester/CastCredit'
+import type {Pick as CastPick} from '../../lib/throwdown/model'
 
 type Submission = {
   id: string
   username: string | null
   selections: Record<string, string>
-  ai_summary: string
+  credits: CastPick[]
   green_light_score: number
   quality_score: number
   award: string | null
@@ -138,7 +140,7 @@ export default function ChallengeTop10Client({
                       </div>
                     )}
                     <div style={{ fontSize: '14px', fontWeight: 700, color: '#f1f5f9', lineHeight: 1.4 }}>
-                      "{sub.ai_summary}"
+                      {sub.credits.length} {sub.credits.length === 1 ? 'role' : 'roles'} cast
                     </div>
 
                     {/* Score pills */}
@@ -200,14 +202,7 @@ export default function ChallengeTop10Client({
 
                     {/* Cast list */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      {Object.entries(sub.selections).map(([role, actor]) => (
-                        <div key={role} style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                          <span style={{ fontSize: '11px', color: '#52525b', flexShrink: 0, width: '140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {role}
-                          </span>
-                          <span style={{ fontSize: '13px', fontWeight: 600, color: '#e2e8f0' }}>{actor}</span>
-                        </div>
-                      ))}
+                      {sub.credits.map(pick => <CastCredit key={pick.role} pick={pick} />)}
                     </div>
                   </div>
                 )}

@@ -17,7 +17,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ id: st
   const [{ data: submission, error }, { data: { user } }] = await Promise.all([
     supabase
       .from('submissions')
-      .select('id, movie_slug, selections, ai_summary, green_light_score, quality_score, award, scored')
+      .select('id, movie_slug, selections, green_light_score, quality_score, award, scored')
       .eq('id', id)
       .single(),
     authClient.auth.getUser(),
@@ -36,7 +36,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ id: st
   const actorNames = Object.values(selections).filter(Boolean)
 
   const [{ data: actorRows }, isMemberResult] = await Promise.all([
-    supabase.from('actors').select('name, cost').in('name', actorNames),
+    supabase.from('actors').select('name, cost, headshot_url').in('name', actorNames),
     user
       ? authClient.from('profiles').select('is_member').eq('id', user.id).single()
       : Promise.resolve({ data: null }),
@@ -47,12 +47,14 @@ export default async function ResultsPage({ params }: { params: Promise<{ id: st
   const costMap: Record<string, number> = {}
   for (const a of actorRows ?? []) costMap[a.name] = a.cost
 
+  const images=new Map((actorRows??[]).map(a=>[a.name,a.headshot_url]))
   const cast = roles
     .filter(r => selections[r.role_name])
     .map(r => ({
       role: r.role_name,
       tier: r.tier ?? 'supporting',
-      actor: selections[r.role_name],
+      actor: selections[r.role_name],image:images.get(selections[r.role_name])||'',
+      originalActor:r.original_actor||'',originalImage:r.original_actor_image||'',
       cost: costMap[selections[r.role_name]] ?? 0,
     }))
 
@@ -63,7 +65,6 @@ export default async function ResultsPage({ params }: { params: Promise<{ id: st
       submissionId={submission.id}
       movieTitle={title.title}
       movieSlug={submission.movie_slug}
-      summary={submission.ai_summary ?? ''}
       greenLight={submission.green_light_score ?? 0}
       quality={submission.quality_score ?? 0}
       award={submission.award ?? null}

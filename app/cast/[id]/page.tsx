@@ -1,3 +1,5 @@
+import CastCredit from '../../tester/CastCredit'
+import {castCredits} from '../../../lib/tester/cast-credits'
 import {isLaunchRoster,castingRule} from '../../../lib/tester/launch-casting'
 import {notFound} from 'next/navigation'
 import {publicCast} from '../../../lib/tester/public-cast'
@@ -20,7 +22,7 @@ export default async function Page({params}:Context){
  return <CastPages current="Public cast"><header className="cast-hero"><div><h1>{cast.snapshot.challenge.title}</h1><p>Cast by {cast.username}</p><p>{isLaunchRoster(cast.snapshot.challenge)?castingRule:cast.snapshot.challenge.rule}</p>{isLaunchRoster(cast.snapshot.challenge)&&<PublicBallot id={id} title={cast.snapshot.challenge.title}/>}</div>
    <CastSharePanel enabled title={cast.snapshot.challenge.title} imageUrl={'/api/preview/public-cast/'+id+'/image?v=2'} publicUrl={'https://www.wilderleague.com/cast/'+id}/>
    </header>
-   <div className="shared-lineup">{cast.snapshot.challenge.roles.map((role,i)=><p key={role.id}><strong>{role.name}</strong><span>{role.originalActor&&<>{role.originalActor} → </>}{cast.snapshot.actors[i]?.name}</span></p>)}</div>
+   <div className="shared-lineup">{castCredits(cast.snapshot).map(pick=><CastCredit key={pick.role} pick={pick}/>)}</div>
    {cast.snapshot.pitch&&<blockquote>{cast.snapshot.pitch}</blockquote>}
 
  </CastPages>

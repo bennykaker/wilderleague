@@ -24,3 +24,5 @@
 .trophy-list article{display:flex;align-items:flex-start;flex-direction:column;gap:12px}.trophy-list .duel-byline{margin:0}
 .trophy-list li{font-size:1rem}.trophy-list button{margin-top:auto}.room-empty{margin:25px 0}
 @media(max-width:600px){.duel-grid{gap:8px}.tester .duel-card{padding:12px 9px}.duel-credits li{align-items:flex-start;flex-direction:column;gap:5px}.tester .duel-photo{width:40px;height:50px}.duel-credits strong{font-size:.95rem}.tester .duel-card blockquote{font-size:.97rem}.trophy-list{grid-template-columns:1fr}.arena-select{max-width:100%}}
+
+.trophy-credits{width:100%}

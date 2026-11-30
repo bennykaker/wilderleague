@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import CastCredit from '../tester/CastCredit'
+import type {Pick as CastPick} from '../../lib/throwdown/model'
 
 type SavedCast = {
   id: string
@@ -16,7 +18,7 @@ type SavedCast = {
   is_public: boolean
   ai_score: number | null
   quality_score: number | null
-  ai_summary: string | null
+  credits: CastPick[]
 }
 
 function ScoreBar({ label, value, color }: { label: string; value: number; color: string }) {
@@ -43,7 +45,6 @@ function CastCard({ cast, onDelete, onUpdate }: {
   const [nameSaving, setNameSaving] = useState(false)
   const [publicToggling, setPublicToggling] = useState(false)
 
-  const roles = Object.entries(cast.selections)
   const overBudget = cast.total_cost > cast.budget
   const date = new Date(cast.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
   const hasScore = cast.ai_score !== null
@@ -165,9 +166,7 @@ function CastCard({ cast, onDelete, onUpdate }: {
       {/* Scores */}
       {hasScore && (
         <div style={{ padding: '12px 18px 0', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-          {cast.ai_summary && (
-            <div style={{ fontSize: '12px', color: '#94a3b8', fontStyle: 'italic', marginBottom: '6px', lineHeight: 1.4 }}>"{cast.ai_summary}"</div>
-          )}
+
           <ScoreBar label="Greenlight" value={cast.ai_score!} color={cast.ai_score! >= 70 ? '#22c55e' : cast.ai_score! >= 40 ? '#f59e0b' : '#ef4444'} />
           <ScoreBar label="Quality" value={cast.quality_score!} color={cast.quality_score! >= 70 ? '#3b82f6' : cast.quality_score! >= 40 ? '#f59e0b' : '#ef4444'} />
         </div>
@@ -175,13 +174,7 @@ function CastCard({ cast, onDelete, onUpdate }: {
 
       {/* Cast list */}
       <div style={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-        {roles.map(([role, actor]) => (
-          <div key={role} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
-            <div style={{ fontSize: '12px', color: '#52525b', flexShrink: 0 }}>{role}</div>
-            <div style={{ height: '1px', flex: 1, background: 'rgba(255,255,255,0.05)' }} />
-            <div style={{ fontSize: '13px', fontWeight: 600, color: '#e2e8f0', flexShrink: 0 }}>{actor}</div>
-          </div>
-        ))}
+        {cast.credits.map(pick=><CastCredit key={pick.role} pick={pick}/>)}
       </div>
 
       {/* Footer */}

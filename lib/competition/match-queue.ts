@@ -28,7 +28,7 @@ export class MatchQueue {
       this.signedIn=page.signedIn
       this.waiting.push(...offers)
       this.exhausted=offers.length<count
-      if(this.current)this.warm(this.waiting)
+      if(this.current)this.warm([...this.waiting])
     }).finally(()=>{this.filling=null})
     return this.filling
   }

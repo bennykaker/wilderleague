@@ -1,12 +1,13 @@
 'use client'
 
+import CastCredit from '../tester/CastCredit'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 
 type Submission = {
   id: string
   selections: Record<string, string>
-  ai_summary: string
+  credits: import('../../lib/throwdown/model').Pick[]
   is_cursed: boolean
   curse_reason: string
   score: number
@@ -58,18 +59,13 @@ export default function CastsPage({ slug, title }: { slug: string; title: string
         }}
       >
         <div style={{ fontSize: '14px', fontWeight: 700, color: '#f1f5f9', lineHeight: 1.4, marginBottom: isExpanded ? '16px' : '0' }}>
-          "{sub.ai_summary}"
+          {sub.credits[0]?.actor} as {sub.credits[0]?.role}
         </div>
 
         {isExpanded && (
           <>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '16px' }}>
-              {Object.entries(sub.selections).map(([role, actor]) => (
-                <div key={role} style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                  <span style={{ fontSize: '11px', color: '#52525b', flexShrink: 0, width: '140px', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{role}</span>
-                  <span style={{ fontSize: '13px', fontWeight: 600, color: '#e2e8f0' }}>{actor}</span>
-                </div>
-              ))}
+              {sub.credits.map(pick=><CastCredit key={pick.role} pick={pick}/>)}
             </div>
 
             {sub.is_cursed && sub.curse_reason && (

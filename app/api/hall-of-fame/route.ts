@@ -1,3 +1,4 @@
+import {withLegacyCredits} from '../../../lib/tester/legacy-credits'
 import { NextRequest } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
 
   let query = serviceSupabase
     .from('saved_casts')
-    .select('id, title_slug, title_name, poster_path, selections, total_cost, budget, cast_name, ai_score, quality_score, ai_summary, created_at, user_id')
+    .select('id, title_slug, title_name, poster_path, selections, total_cost, budget, cast_name, ai_score, quality_score, created_at, user_id')
     .eq('is_public', true)
     .not('ai_score', 'is', null)
 
@@ -47,5 +48,5 @@ export async function GET(request: NextRequest) {
     user_id: undefined,
   }))
 
-  return Response.json({ entries })
+  return Response.json({entries:await withLegacyCredits(entries)})
 }

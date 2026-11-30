@@ -106,3 +106,22 @@ test('voters can skip whole titles and select comparable books separately from s
     assert.deepEqual([room.best,room.house],[[],[]])
   }finally{store.close();process.chdir(cwd);rmSync(dir,{recursive:true,force:true})}
 })
+
+test('partial lineups identify originals by role and align both replacement picks by character',async()=>{
+  const {castCredits,comparisonRows}=await import('../lib/tester/cast-credits')
+  const {customChallenge,customRoleInput}=await import('../lib/tester/library-client')
+  const character=(id:string,name:string,originalActor:string,originalImage:string)=>({id,name,originalActor,originalImage,description:''})
+  const sam=character('sam','Sam Malone','Ted Danson','/sam.webp'),diane=character('diane','Diane Chambers','Shelley Long','/diane.webp')
+  const challenge={...catalogue.challenges[0],roles:[{...diane,originalImage:''}]}
+  const [d]=castCredits({challenge,rosterRoles:[sam,diane],actors:[catalogue.actors[0]],pitch:''})
+  const [s]=castCredits({challenge:{...challenge,roles:[sam]},actors:[catalogue.actors[1]],pitch:''})
+  assert.equal(d.originalImage,'/diane.webp')
+  assert.equal(d.originalActor,'Shelley Long')
+  const rows=comparisonRows([d],[s,{...d,actor:'Another pick'}])
+  assert.deepEqual(rows.map(r=>[r.role,r.original?.originalActor,r.picks.map(p=>p?.actor??null)]),[
+    ['Diane Chambers','Shelley Long',[d.actor,'Another pick']],['Sam Malone','Ted Danson',[null,s.actor]]])
+  const custom=customChallenge({title:'Custom show',kind:'show',...customRoleInput('Sam Malone | Ted Danson\nNew character')})
+  assert.deepEqual(custom.roles.map(r=>r.originalActor),['Ted Danson',''])
+  const novel={...d,originalActor:'',originalImage:''}
+  assert.equal(comparisonRows([novel],[novel])[0].original,undefined)
+})

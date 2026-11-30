@@ -1277,9 +1277,6 @@ CATEGORY_B_3: [Actor Name] | [One sentence: the creative logic] | [What would ne
             <div style={{ fontSize: '11px', color: '#8b5cf6', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: '10px' }}>
               {scoreResult.cached ? 'Cached score' : 'AI score'}
             </div>
-            <div style={{ fontSize: '18px', fontWeight: 700, color: '#f1f5f9', lineHeight: 1.4, marginBottom: '28px', fontStyle: 'italic' }}>
-              &quot;{scoreResult.ai_summary}&quot;
-            </div>
             <div style={{ display: 'flex', gap: '20px', marginBottom: '28px' }}>
               {([
                 { label: 'Greenlight', value: scoreResult.green_light_score, color: scoreResult.green_light_score >= 70 ? '#22c55e' : scoreResult.green_light_score >= 40 ? '#f59e0b' : '#ef4444' },
@@ -1678,11 +1675,6 @@ CATEGORY_B_3: [Actor Name] | [One sentence: the creative logic] | [What would ne
           )}
         </div>
 
-        {scoreResult?.ai_summary && (
-          <div style={{ fontSize: '13px', color: '#94a3b8', fontStyle: 'italic', marginBottom: '20px', paddingBottom: '20px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-            &quot;{scoreResult.ai_summary}&quot;
-          </div>
-        )}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
           {roles.map(r => {

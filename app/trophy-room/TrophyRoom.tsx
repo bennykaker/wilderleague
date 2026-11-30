@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useState} from 'react'
 import type {Trophy} from '../../lib/throwdown/model'
+import CastCredit from '../tester/CastCredit'
 import MemberSignIn from '../tester/MemberSignIn'
 import {gameRequest} from '../throwdown/client'
 
@@ -47,7 +48,7 @@ export default function TrophyRoom({username=''}:{username?:string}){
       <div className="trophy-list">{room.casts.map(c=><article key={c.id}>
         <p className="duel-byline"><time dateTime={c.createdAt}>{date(c.createdAt)}</time> · {c.published?'Public':'Private · only you'}</p>
         <h3><a href={c.published?'/cast/'+encodeURIComponent(c.id):'/tester?cast='+encodeURIComponent(c.id)}>{c.title}</a></h3>
-        <ul>{c.picks.slice(0,3).map(p=><li key={p.role}><strong>{p.actor}</strong> as {p.role}</li>)}</ul>
+        <div className="trophy-credits">{c.picks.slice(0,3).map(p=><CastCredit key={p.role} pick={p}/>)}</div>
         {c.picks.length>3&&<a href={c.published?'/cast/'+encodeURIComponent(c.id):'/tester?cast='+encodeURIComponent(c.id)}>See all {c.picks.length} roles</a>}
         {room.own&&!c.published&&!c.archived&&<button className="primary" disabled={!!busy} onClick={()=>enter(c.id)}>{busy===c.id?'Publishing…':'Open to public voting'}</button>}
       </article>)}</div>

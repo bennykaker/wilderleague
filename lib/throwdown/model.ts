@@ -1,5 +1,5 @@
 import type {BallotAction,BallotReply} from '../competition/model'
-export type Pick = {role:string;actor:string;image:string}
+export type Pick = {role:string;actor:string;image:string;originalActor?:string;originalImage?:string}
 export type Lineup = {id:string;picks:Pick[];pitch:string}
 export type Entry = Lineup & {name:string;house:boolean}
 export type Arena = {id:string;title:string;label:string}

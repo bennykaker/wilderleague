@@ -1,3 +1,4 @@
+import {withLegacyCredits} from '../../../../lib/tester/legacy-credits'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
@@ -26,7 +27,7 @@ export async function GET(
   const { data: submissions, error } = await supabase
     .from('submissions')
     .select(`
-      id, selections, ai_summary, is_cursed, curse_reason, created_at,
+      id, selections, is_cursed, curse_reason, created_at,
       votes(value)
     `)
     .eq('movie_slug', movie)
@@ -37,7 +38,8 @@ export async function GET(
   if (!submissions?.length) return NextResponse.json({ best: [], cursed: [] })
 
   // Tally votes
-  const scored = submissions.map(s => {
+  const entries=await withLegacyCredits(submissions.map(s=>({...s,title_slug:movie})))
+  const scored = entries.map(s => {
     const votes = (s.votes as { value: string }[]) ?? []
     const score = votes.filter(v => v.value === 'like').length
       - votes.filter(v => v.value === 'dislike').length

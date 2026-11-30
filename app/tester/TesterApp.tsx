@@ -21,7 +21,9 @@ import {describeActors} from '../../lib/tester/description-search'
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {castingMode,castingRule,isLaunchRoster} from '../../lib/tester/launch-casting'
 import {challengeActorIds,qualifyingCredit} from '../../lib/tester/casting-pool'
-import {withChallenge,customChallenge} from '../../lib/tester/library-client'
+import CreditRow from './CastCredit'
+import {castCredit} from '../../lib/tester/cast-credits'
+import {withChallenge,customChallenge,customRoleInput} from '../../lib/tester/library-client'
 import type {Catalogue,CastRecord,User,Challenge,TesterActor,TesterRole} from '../../lib/tester/model'
 import './tester.css'
 async function api(action:string,body?:unknown){const r=await fetch('/api/preview/'+action,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Object.assign(new Error(data.error||'Please try again.'),{status:r.status});return data}
@@ -29,10 +31,7 @@ function OriginalPhoto({name,src}:{name:string;src:string}){
  return <ActorPortrait name={name} src={src} className="original-photo" compact/>
 }
 function CastCredit({role,actor}:{role:TesterRole;actor:TesterActor|undefined}){
- if(!actor)return null
- return <p className="cast-credit"><ActorPortrait name={actor.name} src={actor.image} className="credit-photo" compact/>
-   <span><span>{role.name}</span><strong>{actor.name}</strong></span>
- </p>
+ return actor?<CreditRow pick={castCredit(role,actor)}/>:null
 }
 const readShortlists=(body:unknown)=>body as RoleShortlists
 const actorNameKey=(name:string)=>name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()
@@ -72,7 +71,7 @@ export default function TesterApp({data:initialData,publicMode=false,initialTitl
  const [archive,setArchive]=useState<CastRecord|null>(null)
  const [user,setUser]=useState<User|null>(null),[view,setView]=useState<'home'|'cast'|'board'|'mine'|'archive'>('home'),[challengeId,setChallengeId]=useState(data.challenges[0].id),[picks,setPicks]=useState<string[]>([]),[pitch,setPitch]=useState(''),[role,setRole]=useState(0),[search,setSearch]=useState(''),[limit,setLimit]=useState(24),[records,setRecords]=useState<CastRecord[]>([]),[saved,setSaved]=useState<CastRecord|null>(null),[auth,setAuth]=useState(false),[register,setRegister]=useState(false),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[ready,setReady]=useState(false)
  useEffect(()=>{if(!auth)return;const previous=document.activeElement as HTMLElement|null;const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape'){setFinishIntent(null);setResumeSearch(null);setAuth(false)}if(e.key==='Tab'){const controls=Array.from(document.querySelectorAll<HTMLElement>('.tester .modal button:not(:disabled), .tester .modal input'));const first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}}};document.addEventListener('keydown',onKey);return()=>{document.removeEventListener('keydown',onKey);previous?.focus()}},[auth])
- const challenge=data.challenges.find(c=>c.id===challengeId)!,actors=useMemo(()=>new Map(data.actors.map(a=>[a.id,a])),[data]),complete=picks.length===challenge.roles.length&&picks.every(Boolean),filledRoles=challenge.roles.filter((_,i)=>picks[i]),canSave=filledRoles.length>0,payload={challengeId,picks:picks.filter(Boolean),roleIds:filledRoles.map(r=>r.id),pitch,publish:false,...(challengeId==='custom'?{custom:{title:challenge.title,kind:challenge.season.split(' ')[1],roles:challenge.roles.map(r=>r.name)}}:{})}
+ const challenge=data.challenges.find(c=>c.id===challengeId)!,actors=useMemo(()=>new Map(data.actors.map(a=>[a.id,a])),[data]),complete=picks.length===challenge.roles.length&&picks.every(Boolean),filledRoles=challenge.roles.filter((_,i)=>picks[i]),canSave=filledRoles.length>0,payload={challengeId,picks:picks.filter(Boolean),roleIds:filledRoles.map(r=>r.id),pitch,publish:false,...(challengeId==='custom'?{custom:{title:challenge.title,kind:challenge.season.split(' ')[1],roles:challenge.roles.map(r=>r.name),originals:challenge.roles.map(r=>r.originalActor)}}:{})}
  const sharedLink=saved?.published&&siteOrigin?`${siteOrigin}/cast/${saved.id}`:''
  const currentCastKey=useRef('')
  currentCastKey.current=JSON.stringify(payload)
@@ -267,7 +266,7 @@ export default function TesterApp({data:initialData,publicMode=false,initialTitl
  </CastSharePanel>
  return <div className={'tester'+(view==='cast'?' casting-screen':'')}><header><button className="brand plain" onClick={home}>WilderLeague</button><nav><button onClick={home}>Casting room</button><button id="open-casting-tutorial" onClick={onTutorial}>Quick tutorial</button><a href="/best-cast-room">Best Cast Room</a><a href="/account">Account</a>{user?<><button onClick={()=>run(async()=>{await api('logout',{});setUser(null);setSaved(null);home()})}>Sign out · {user.username}</button></>:<button onClick={()=>{setNotice('');setRegister(false);setAuth(true)}}>Sign in</button>}</nav></header>
  <main>{view==='archive'&&archive&&<section><h1>{archive.snapshot.challenge.title}</h1><p>{archive.snapshot.challenge.rule}</p><div className="cast-summary">{archive.snapshot.challenge.roles.map((r,i)=><CastCredit key={r.id} role={r} actor={archive.snapshot.actors[i]}/>)}</div>{archive.snapshot.pitch&&<blockquote>{archive.snapshot.pitch}</blockquote>}</section>}{notice&&<div className="notice" role="status">{notice}<button aria-label="Dismiss message" onClick={()=>setNotice('')}>×</button></div>}
- {view==='home'&&<><CastingLibrary titles={data.titles||[]} open={openTitle} busy={busy} {...picker}/><section className="library-extras"><details id="custom-title"><summary>Add your own title</summary><form className="custom-form" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{launch(customChallenge({title:f.get('title'),kind:f.get('kind'),roles:String(f.get('roles')).split('\n').map(s=>s.trim()).filter(Boolean)}))}catch(err){setNotice((err as Error).message)}}}><label>Title<input name="title" required maxLength={120}/></label><label>Format<select name="kind"><option value="show">Show</option><option value="book">Book</option><option value="movie">Film</option></select></label><label>Characters · one per line<textarea name="roles" required placeholder={'Character one\nCharacter two\nCharacter three'}/></label><p className="muted">1–30 characters per cast. You can create as many casts as you like.</p><button className="primary">Start casting</button></form></details></section></>}
+ {view==='home'&&<><CastingLibrary titles={data.titles||[]} open={openTitle} busy={busy} {...picker}/><section className="library-extras"><details id="custom-title"><summary>Add your own title</summary><form className="custom-form" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{launch(customChallenge({title:f.get('title'),kind:f.get('kind'),...customRoleInput(String(f.get('roles')))}))}catch(err){setNotice((err as Error).message)}}}><label>Title<input name="title" required maxLength={120}/></label><label>Format<select name="kind"><option value="show">Show</option><option value="book">Book</option><option value="movie">Film</option></select></label><label>Characters · one per line. Add | and the original actor if known.<textarea name="roles" required placeholder={'Sam Malone | Ted Danson\nDiane Chambers | Shelley Long'}/></label><p className="muted">1–30 characters per cast. You can create as many casts as you like.</p><button className="primary">Start casting</button></form></details></section></>}
  {view==='cast'&&<>
  {searchHelp==='character-search'&&<CastingTip target="character-search" heading="Who are you casting?"
    message="Type part of a character’s name to narrow the role list. Choose the character, then find an actor to play them." onDismiss={closeSearchHelp}/>}

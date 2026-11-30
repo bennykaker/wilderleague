@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useState} from 'react'
 import type {Room} from '../../lib/competition/model'
+import CastCredit from '../tester/CastCredit'
 import {gameRequest} from '../throwdown/client'
 
 export default function Rankings(){
@@ -26,7 +27,7 @@ export default function Rankings(){
 
 function Results({rows}:{rows:Room['best']}){
   return <ol className="cast-rankings">{rows.map(row=><li key={row.id}>
-    <a href={'/cast/'+row.id}><strong>{row.title}</strong>{row.lead&&row.role&&<span className="ranking-lead">{row.lead} as {row.role}</span>}<small>{row.house?'House cast':'Cast by '+row.name}</small></a>
+    <a href={'/cast/'+row.id}><strong>{row.title}</strong>{row.lead&&row.role&&<CastCredit pick={{role:row.role,actor:row.lead,image:row.image,originalActor:row.originalActor,originalImage:row.originalImage}}/>}<small>{row.house?'House cast':'Cast by '+row.name}</small></a>
     <span>{row.wins} {row.wins===1?'win':'wins'} in {row.played} {row.played===1?'matchup':'matchups'}</span>
   </li>)}</ol>
 }

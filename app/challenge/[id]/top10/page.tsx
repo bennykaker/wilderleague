@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
 import { getChallenge } from '../../../data/challenges'
+import { withLegacyCredits } from '../../../../lib/tester/legacy-credits'
 import { getTitle } from '../../../data/titles'
 import ChallengeTop10Client from '../../../components/ChallengeTop10Client'
 
@@ -20,14 +21,14 @@ export default async function ChallengeTop10Page({ params }: { params: Promise<{
 
   const { data: submissions } = await supabase
     .from('submissions')
-    .select('id, username, selections, ai_summary, green_light_score, quality_score, award')
+    .select('id, username, selections, green_light_score, quality_score, award')
     .eq('challenge_id', id)
     .eq('scored', true)
     .order('green_light_score', { ascending: false })
 
   return (
     <ChallengeTop10Client
-      submissions={submissions ?? []}
+      submissions={await withLegacyCredits((submissions ?? []).map(sub => ({...sub,title_slug:challenge.movie_slug})))}
       challengeHeadline={challenge.headline}
       challengeId={id}
       movieTitle={title.title}

@@ -21,7 +21,7 @@ export default function HouseRulesDemo({id}:{id:string}) {
         const actor=actors[cast.picks[index]]
         const credit=qualifyingCredit(roster.pool,actor)
         return <ExampleCastMember key={role.id} role={role.name} actor={actor.name}
-          image={actor.image} credit={credit && 'From '+credit}/>
+          image={actor.image} originalActor={role.originalActor} originalImage={role.originalImage} credit={credit && 'From '+credit}/>
       })}
     </ul>
   </section>
