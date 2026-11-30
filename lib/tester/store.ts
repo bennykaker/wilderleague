@@ -8,7 +8,7 @@ import path from 'node:path'
 import type {BoardCategory,Vote} from './leaderboard'
 import {isValidNewPassword,MAX_PASSWORD_LENGTH,passwordLengthMessage} from './password'
 import type {CastRecord,CastSnapshot,User} from './model'
-import {isGuestUsername,publicCasterName} from './guest'
+import {isGuestUsername,publicCasterName,publicCastRecord} from './guest'
 import {houseId} from './board-programme'
 const scrypt=promisify(scryptCallback)
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex')
@@ -114,7 +114,7 @@ export class TesterStore{
   (SELECT COUNT(*) FROM votes v WHERE v.cast_id=c.id AND v.category='hear' AND v.direction=1) AS hear,
   EXISTS(SELECT 1 FROM votes v WHERE v.cast_id=c.id AND v.category='best' AND v.direction=1 AND v.user_id=?) AS my_best,
   EXISTS(SELECT 1 FROM votes v WHERE v.cast_id=c.id AND v.category='hear' AND v.direction=1 AND v.user_id=?) AS my_hear
-  FROM casts c JOIN users u ON u.id=c.user_id WHERE ${where}`).all(viewer,viewer,...args).map(r=>({id:String(r.id),ownerId:String(r.user_id),username:publicCasterName(String(r.username)),challengeId:String(r.challenge_id),snapshot:JSON.parse(String(r.snapshot)),published:!!r.published,createdAt:String(r.created_at),best:Number(r.best),hear:Number(r.hear),myBest:!!r.my_best,myHear:!!r.my_hear}))
+  FROM casts c JOIN users u ON u.id=c.user_id WHERE ${where}`).all(viewer,viewer,...args).map(r=>publicCastRecord({id:String(r.id),ownerId:String(r.user_id),username:String(r.username),challengeId:String(r.challenge_id),snapshot:JSON.parse(String(r.snapshot)),published:!!r.published,createdAt:String(r.created_at),best:Number(r.best),hear:Number(r.hear),myBest:!!r.my_best,myHear:!!r.my_hear}))
  }
  cast(id:string,viewer=''){return this.rows('c.id=? AND (c.published=1 OR c.user_id=?)',[id,viewer],viewer)[0]||null}
  mine(user:User){return this.rows('c.user_id=? ORDER BY c.created_at DESC LIMIT 100',[user.id],user.id)}

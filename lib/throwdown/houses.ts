@@ -6,7 +6,7 @@ import {fitsEditorialRole, reviewedPicks} from '../tester/editorial-casting'
 import {houseCastId} from '../tester/house-cast-id'
 import type {Catalogue, Challenge, TesterActor, TesterRole} from '../tester/model'
 
-type Slate = {picks: string[]; pitch: string}
+type Slate = {picks: string[]}
 export type HouseCast = {id: string; picks: {role: string; actor: string; image: string}[]; pitch: string}
 const slates: Record<string, Slate[]> = starters.slates
 // Three old West Wing suggestions lack a confirmed Lorre credit.
@@ -16,9 +16,9 @@ const lorreAlternates: Record<string, string> = {
   '2:Donna Moss': 'tmdb:120831', // Annaleigh Ashford
 }
 const approaches = [
-  {tags: ['understated', 'drama', 'quiet'], pitch: 'Play the biggest moments quietly. Let the audience catch what the characters are trying to hide.'},
-  {tags: ['comedy', 'wit', 'warmth'], pitch: 'Let the humour come from how well these people know one another.'},
-  {tags: ['intensity', 'menace', 'thriller'], pitch: 'Give every conversation the tension of a scene where somebody might walk out.'},
+  ['understated', 'drama', 'quiet'],
+  ['comedy', 'wit', 'warmth'],
+  ['intensity', 'menace', 'thriller'],
 ]
 
 function startingIndex(key: string, size: number) {
@@ -67,7 +67,6 @@ export function buildHouseCasts(challenge: Challenge, catalogue: Catalogue): Hou
           fitsEditorialRole(reviewedPicks(challenge.title, role.name), actor.name, actor.ethnicity)) assign(role, actor)
       }
     }
-    const intact = assigned.size === challenge.roles.length && slate?.picks.length === assigned.size
 
     // Cast the constrained roles first so an unrestricted role cannot take the only eligible actor.
     const needs = challenge.roles.filter(role => !assigned.has(role.id)).map(role => {
@@ -85,7 +84,7 @@ export function buildHouseCasts(challenge: Challenge, catalogue: Catalogue): Hou
         const actor = pool[(start + i) % pool.length]
         if (taken.has(actor.id) || actor.name === role.originalActor || !fitsEditorialRole(rule, actor.name, actor.ethnicity)) continue
         const tags = actor.descriptionTags ?? []
-        const score = tags.filter(tag => traits.has(tag)).length * 3 + tags.filter(tag => approach.tags.includes(tag)).length +
+        const score = tags.filter(tag => traits.has(tag)).length * 3 + tags.filter(tag => approach.includes(tag)).length +
           Number(!!actor.image) - (previous?.has(actor.id) ? 100 : 0)
         if (score > bestScore) { best = actor; bestScore = score }
         if (++candidates >= 96 && bestScore >= 0) break
@@ -104,7 +103,7 @@ export function buildHouseCasts(challenge: Challenge, catalogue: Catalogue): Hou
       previous.add(actor.id)
       usedForRole.set(roleId, previous)
     }
-    casts.push({id: houseCastId('throwdown:' + identity, slot), picks, pitch: intact && slate ? slate.pitch : approach.pitch})
+    casts.push({id: houseCastId('throwdown:' + identity, slot), picks, pitch: ''})
   }
   return casts
 }

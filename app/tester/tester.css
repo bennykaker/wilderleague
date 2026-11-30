@@ -51,7 +51,6 @@ body:has(>.tester){margin:0;background:#09090b}
 .tester .landing-idea .landing-idea-show{font-size:9px;letter-spacing:1px;text-transform:uppercase;font-weight:bold;color:var(--muted);margin:0 0 10px}
 .tester .landing-idea h2{font-size:18px;line-height:1.2;margin:0 0 4px;letter-spacing:-.4px}
 .tester .landing-idea .landing-idea-role{font-size:12px;margin:0 0 12px}
-.tester .landing-idea .landing-idea-reason{font-size:12px;line-height:1.5;color:var(--muted);margin:0}
 .tester .landing-ideas-note{font-size:10px;color:var(--muted);margin:12px 0 0}
 @media(max-width:1000px){.tester .landing-idea-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.tester .landing-ideas-heading{display:block}.tester .landing-ideas-heading p{margin-top:8px}}
 @media(max-width:600px){.tester .landing-idea-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tester .landing-idea-photo{height:160px}.tester .landing-idea figcaption{padding:12px}.tester .landing-idea h2{font-size:17px}.tester .landing-hero{padding-top:0}.tester .landing-copy h1{letter-spacing:-1.8px}.tester .landing-ideas-heading h2{font-size:21px}}

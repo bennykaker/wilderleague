@@ -5,7 +5,6 @@ type Pick = {actor:string; role:string; photo:string; credit?:string}
 type Example = {
   id:string
   title:React.ReactNode
-  pitch:string
   slug:string
   action:string
   picks:Pick[]
@@ -13,7 +12,6 @@ type Example = {
 
 const bookExample = {
   title:'A Court of Thorns and Roses',
-  pitch:'Give Theo James the Spring Court. Dev Patel can make Rhysand’s offer sound like a favour right up until Feyre hears the price.',
   slug:'book-sarah-j-maas-a-court-of-thorns-and-roses', action:'Cast this book',
   picks:[
     {actor:'Margaret Qualley', role:'Feyre Archeron', photo:'jStNyMj3acpLuH48awLVLqqlyaV'},
@@ -26,7 +24,6 @@ const bookExample = {
 
 const example:Example = {
     id:'cheers', title:<>The <em>Cheers</em> reboot</>,
-    pitch:'Sam thinks he can charm his way out of reading Diane’s favourite novel. Carla has already read it and is saving the ending for the worst possible moment.',
     slug:'cheers', action:'Recast Cheers',
     picks:[
       {actor:'Jake Johnson', role:'Sam Malone', photo:'3UNfW2qZgRkW81neNVfQvaRC92K'},
@@ -50,7 +47,6 @@ export function BookExampleCast() {
     <p className="book-byline">Example book cast · Sarah J. Maas</p>
     <h2 id="featured-book-title"><em>{bookExample.title}</em></h2>
     <CastLineup picks={bookExample.picks}/>
-    <p className="example-pitch">{bookExample.pitch}</p>
     <a className="book-play" href={'/?title='+bookExample.slug}>{bookExample.action}</a>
   </section>
 }
@@ -61,7 +57,6 @@ export default function ExampleCasts({openTitle}:{openTitle:(slug:string)=>void}
     <article key={example.id} id="example-cast-sheet" className={'example-sheet sheet-'+example.id}>
       <h3>{example.title}</h3>
       <CastLineup picks={example.picks}/>
-      <p className="example-pitch">{example.pitch}</p>
       <button className="example-play" type="button" onClick={()=>openTitle(example.slug)}>{example.action}</button>
     </article>
   </section>

@@ -3,16 +3,16 @@ import ActorPortrait from './ActorPortrait'
 import type {TesterActor} from '../../lib/tester/model'
 
 const castingIdeas=[
- {name:'Allison Janney',role:'President Bartlet',show:'The West Wing',reason:'She’s done the briefing room. Give her the Oval Office.'},
- {name:'Jane Wickline',role:'Ron Swanson',show:'Parks and Recreation',reason:'Same deadpan refusal to participate. Much less moustache.'},
- {name:'Andrew Scott',role:'Don Draper',show:'British Mad Men',reason:'He could make you believe the pitch, then let you see what it costs him.'},
- {name:'Rosamund Pike',role:'Betty Draper',show:'British Mad Men',reason:'Perfect manners, with something much sharper underneath.'},
- {name:'Hugh Grant',role:'Roger Sterling',show:'British Mad Men',reason:'A man who can turn being absolutely no help into a charm offensive.'},
+ {name:'Allison Janney',role:'President Bartlet',show:'The West Wing'},
+ {name:'Jane Wickline',role:'Ron Swanson',show:'Parks and Recreation'},
+ {name:'Andrew Scott',role:'Don Draper',show:'British Mad Men'},
+ {name:'Rosamund Pike',role:'Betty Draper',show:'British Mad Men'},
+ {name:'Hugh Grant',role:'Roger Sterling',show:'British Mad Men'},
 ]
 function CastingIdea({idea,actor}:{idea:typeof castingIdeas[number];actor?:TesterActor}){
  return <figure className="landing-idea">
   <div className="landing-idea-photo"><ActorPortrait name={idea.name} src={actor?.image} className="idea-headshot"/></div>
-  <figcaption><p className="landing-idea-show">{idea.show}</p><h2>{idea.name}</h2><p className="landing-idea-role">as {idea.role}</p><p className="landing-idea-reason">{idea.reason}</p></figcaption>
+  <figcaption><p className="landing-idea-show">{idea.show}</p><h2>{idea.name}</h2><p className="landing-idea-role">as {idea.role}</p></figcaption>
  </figure>
 }
 export default function Landing({actors,onStart}:{actors:TesterActor[];onStart:()=>void}){

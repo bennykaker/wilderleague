@@ -10,26 +10,26 @@ import {validateCast,type Catalogue,type Challenge,type LibraryTitle,type Tester
 
 const origin='https://www.wilderleague.com'
 const styles=[
-  {name:'The quiet take',tags:['understated','quiet','restraint','subtle'],direction:'let the silences do some of the talking'},
-  {name:'The live wire',tags:['intense','fiery','witty','explosive'],direction:'let the argument start before either of them knows what it is about'},
-  {name:'The slow burn',tags:['brooding','dramatic','uneasy','menace'],direction:'hold something back until the last scene'},
-  {name:'The screwball take',tags:['comedy','wit','comic','charm'],direction:'see who can get the other to break first'},
-  {name:'The unlikely allies',tags:['warmth','empathy','weary','gravitas'],direction:'find the moment when two strangers start to trust each other'},
+  ['understated','quiet','restraint','subtle'],
+  ['intense','fiery','witty','explosive'],
+  ['brooding','dramatic','uneasy','menace'],
+  ['comedy','wit','comic','charm'],
+  ['warmth','empathy','weary','gravitas'],
 ]
-const featured:Record<string,{actors:string[];pitch:string}[]>={
+const featured:Record<string,string[][]>={
   'weekly:2026-11-16':[
-    {actors:['Jake Johnson','Jodie Comer','Natasha Lyonne','Richard Kind','David Harbour','Stephen Root'],pitch:'Diane walks into her usual bar with a manuscript. Everybody on the stools wants to know which names she changed first.'},
+    ['Jake Johnson','Jodie Comer','Natasha Lyonne','Richard Kind','David Harbour','Stephen Root'],
   ],
   'mad-men-chuck-lorre':[
-    {actors:['Ashton Kutcher','Melanie Lynskey','Simon Helberg','Kaley Cuoco','Jaime Pressly','Allison Janney'],pitch:'Janney’s Roger takes the clients to lunch. By the time they get back, Lynskey’s Peggy has rewritten the entire campaign.'},
+    ['Ashton Kutcher','Melanie Lynskey','Simon Helberg','Kaley Cuoco','Jaime Pressly','Allison Janney'],
   ],
   'free:book-sarah-j-maas-a-court-of-thorns-and-roses':[
-    {actors:['Margaret Qualley','Theo James','Domhnall Gleeson','Dev Patel','Eva Green'],pitch:'Give Theo James the Spring Court. Patel can make Rhysand’s bargain sound like a favour until Feyre hears the price.'},
-    {actors:['Florence Pugh','Alexander Skarsgård','Andrew Scott','Nicholas Hoult','Rachel Weisz'],pitch:'Pugh’s Feyre would count the exits before admiring the palace. Let Weisz catch her doing it.'},
+    ['Margaret Qualley','Theo James','Domhnall Gleeson','Dev Patel','Eva Green'],
+    ['Florence Pugh','Alexander Skarsgård','Andrew Scott','Nicholas Hoult','Rachel Weisz'],
   ],
   'free:book-terry-pratchett-guards-guards':[
-    {actors:['Ryan Gosling','Will Poulter','Gwendoline Christie','Nick Frost','Richard Ayoade','Mark Strong'],pitch:'Gosling’s Vimes has worn through both soles. Poulter’s Carrot still polishes his boots every night.'},
-    {actors:['Peter Capaldi','Nicholas Hoult','Hannah Waddingham','Timothy Spall','Steve Buscemi','Tilda Swinton'],pitch:'Capaldi and Waddingham give Vimes and Sybil two entirely different ideas of what constitutes a manageable dragon.'},
+    ['Ryan Gosling','Will Poulter','Gwendoline Christie','Nick Frost','Richard Ayoade','Mark Strong'],
+    ['Peter Capaldi','Nicholas Hoult','Hannah Waddingham','Timothy Spall','Steve Buscemi','Tilda Swinton'],
   ],
 }
 const beats:[RegExp,string[]][]=[
@@ -86,9 +86,9 @@ async function main(){
       const next=()=>{state=(Math.imul(1664525,state)+1013904223)>>>0;return state/4294967296}
       const chosen:TesterActor[]=[],used=new Set<string>()
       for(const [i,role] of board.roles.entries()){
-        const tags=[...new Set([...style.tags,...beats.filter(([re])=>re.test(role.name+' '+role.description)).flatMap(([,t])=>t)])]
+        const tags=[...new Set([...style,...beats.filter(([re])=>re.test(role.name+' '+role.description)).flatMap(([,t])=>t)])]
         const reviewed=reviewedPicks(board.title,role.name)
-        const named=curated?.actors[i],original=byName.get(role.originalActor)
+        const named=curated?.[i],original=byName.get(role.originalActor)
         let pick=named?byName.get(named):undefined
         if(named&&!pick)throw Error('Unknown featured actor: '+named)
         if(pick&&(!fitsEditorialRole(reviewed,pick.name,pick.ethnicity)||!ids.includes(pick.id)||used.has(pick.id)||originals.has(pick.name.toLowerCase())))throw Error('Ineligible featured pick '+named+' for '+board.id)
@@ -107,9 +107,8 @@ async function main(){
       if(slates.has(line))throw Error('Duplicate lineup for '+board.id)
       slates.add(line)
       for(const pick of picks)previous.set(pick,(previous.get(pick)||0)+1)
-      const pitch=curated?.pitch || style.name+'. Put '+chosen[0].name+' and '+chosen[1].name+' together and '+style.direction+'.'
-      validateCast({challengeId:board.id,picks,pitch,publish:true},{actors:[],challenges:[board],pools:{[board.id]:ids}})
-      rows.push({id:houseCastId(board.id,v),user_id:houseId,challenge_id:board.id,snapshot:{challenge:board,actors:chosen,pitch},fingerprint:'house-v1-'+(v+1),published:true})
+      validateCast({challengeId:board.id,picks,pitch:'',publish:true},{actors:[],challenges:[board],pools:{[board.id]:ids}})
+      rows.push({id:houseCastId(board.id,v),user_id:houseId,challenge_id:board.id,snapshot:{challenge:board,actors:chosen,pitch:''},fingerprint:'house-v1-'+(v+1),published:true})
     }
   }
   const stats={tvListings:tvStunts.length,books:index.titles.filter(t=>t.type==='book').length,boards:boards.length,casts:rows.length,weekly:week.id}

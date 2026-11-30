@@ -8,7 +8,6 @@ import {literaryChallenge} from '../lib/tester/books'
 import {challengeActorIds} from '../lib/tester/casting-pool'
 import {reviewedPicks, fitsEditorialRole} from '../lib/tester/editorial-casting'
 import type {Catalogue, Challenge} from '../lib/tester/model'
-import starters from '../data/featured-starters.json'
 
 const catalogue: Catalogue = JSON.parse(gunzipSync(readFileSync('data/actor-directory-fallback.json.gz')).toString())
 const actors = new Map(catalogue.actors.map(a => [a.name, a]))
@@ -20,6 +19,7 @@ function assertSlates(challenge: Challenge) {
   assert.equal(new Set(casts.map(c => c.id)).size, 3)
   assert.equal(new Set(casts.map(c => c.picks.map(p => p.actor).join('|'))).size, 3)
   for (const cast of casts) {
+    assert.equal(cast.pitch,'')
     assert.deepEqual(cast.picks.map(p => p.role), challenge.roles.map(r => r.name))
     assert.equal(new Set(cast.picks.map(p => p.actor)).size, cast.picks.length)
     for (const pick of cast.picks) {
@@ -31,14 +31,12 @@ function assertSlates(challenge: Challenge) {
   return casts
 }
 
-test('each featured Throwdown uses three distinct authored House casts that meet its casting rules', () => {
+test('each featured Throwdown uses three distinct House casts that meet its casting rules', () => {
   for (let week = 0; week < 8; week++) {
     const date = new Date(Date.UTC(2026, 10, 16 + 7 * week))
     for (const board of featuredBoards(date)) {
       const challenge = programmeRoster(board.id, date) ?? literaryChallenge(board.id.slice(5))!
-      const casts = assertSlates(challenge)
-      const authored = Object.values(starters.slates).flat().map(s => s.pitch)
-      assert.ok(casts.every(c => authored.includes(c.pitch)), board.id)
+      assertSlates(challenge)
     }
   }
 })

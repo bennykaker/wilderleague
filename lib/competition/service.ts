@@ -7,7 +7,7 @@ import type {HostedStore} from '../tester/hosted-store'
 import type {CastRecord} from '../tester/model'
 import {StoreError,trophyCast,type TesterStore} from '../tester/store'
 import {throwdown} from '../throwdown/storage'
-import {pairKey,type BallotAction,type Candidate,type Card,type MatchPage,type BookOption,type RatingFormat,type Room,type RoomRow} from './model'
+import {pairKey,preloadCount,type Match,type MatchBatch,type BallotAction,type Candidate,type Card,type BookOption,type RatingFormat,type Room,type RoomRow} from './model'
 
 type Store=TesterStore|HostedStore
 const ballot=(action:BallotAction)=>throwdown({kind:'ratings',action})
@@ -54,12 +54,20 @@ function card(c:CastRecord):Card {
   return {id:c.id,roleCount:(c.snapshot.rosterRoles??c.snapshot.challenge.roles).length,name:c.ownerId===houseId?'House cast':c.username,house:c.ownerId===houseId,picks,pitch}
 }
 const bookAuthors=new Map(literaryTitles.map(book=>['free:'+book.slug,book.author??'']))
-type MatchFilter={format:RatingFormat; skipped:string[]; title?:string}
+type MatchFilter={format:RatingFormat; skipped:string[]; title?:string; count:number; excludePairs:string[]}
+function validPairKey(value:unknown):value is string{
+  if(typeof value!=='string')return false
+  const ids=value.split('|')
+  return ids.length===2&&ids.every(id=>castId.test(id))&&ids[0]<ids[1]
+}
 const validKey=(key:unknown):key is string=>typeof key==='string'&&/^[a-f0-9]{16}$/.test(key)
 export function matchFilter(body:Record<string,unknown>):MatchFilter{
   if(body.format!=='screen'&&body.format!=='books')throw new StoreError('Choose TV & Movies or Books.')
   if(!Array.isArray(body.skipped)||!body.skipped.every(validKey)||(body.title!==undefined&&!validKey(body.title)))throw new StoreError('Invalid title selection.')
-  return {format:body.format,skipped:body.skipped,title:body.title}
+  const count=body.count??1,excludePairs=body.excludePairs??[]
+  if(typeof count!=='number'||!Number.isInteger(count)||count<1||count>preloadCount||
+     !Array.isArray(excludePairs)||excludePairs.length>preloadCount+1||!excludePairs.every(validPairKey))throw new StoreError('Invalid matchup request.')
+  return {format:body.format,skipped:body.skipped,title:body.title,count,excludePairs}
 }
 function titleKey(c:Candidate){
   const title=c.title.trim().normalize('NFKC').toLowerCase()
@@ -74,7 +82,7 @@ function bookOptions(fields:Map<string,Candidate[]>,seen:Set<string>){
   }
   return books.sort((a,b)=>a.title.localeCompare(b.title)||a.author.localeCompare(b.author))
 }
-export async function openMatch(store:Store,member:string,guest:string,filter?:MatchFilter):Promise<MatchPage>{
+export async function openMatch(store:Store,member:string,guest:string,filter?:MatchFilter):Promise<MatchBatch>{
   const [entries,history]=await Promise.all([store.competitionCandidates(),member?ballot({type:'history',member}):{seen:[]}])
   const seen=new Set(history.seen)
   const skipped=new Set(filter?.skipped)
@@ -104,6 +112,8 @@ export async function openMatch(store:Store,member:string,guest:string,filter?:M
     })())
     return cache.get(id)!
   }
+  for(const key of filter?.excludePairs??[])seen.add(key)
+  const matches:Match[]=[]
   for(const [a,b] of pairs(candidates,seen)){
     const [left,right]=await Promise.all([read(a.id),read(b.id)])
     if(!left||!right)continue
@@ -112,9 +122,10 @@ export async function openMatch(store:Store,member:string,guest:string,filter?:M
     if(signature(cards[0])===signature(cards[1]))continue
     const {ticket}=await ballot({type:'offer',ids:[a.id,b.id]})
     const challenge=left.snapshot.challenge
-    return {books,signedIn:!!member,match:{medium:a.medium,titleKey:keys.get(group(a))!,title:challenge.title,mode:castingMode(challenge),brief:challenge.season,cards,ticket:ticket!}}
+    matches.push({medium:a.medium,titleKey:keys.get(group(a))!,title:challenge.title,mode:castingMode(challenge),brief:challenge.season,cards,ticket:ticket!})
+    if(matches.length===(filter?.count??1))break
   }
-  return {books,match:null,signedIn:!!member}
+  return {books,match:matches[0]??null,upcoming:matches.slice(1),signedIn:!!member}
 }
 export async function recordRating(store:Store,member:string,guest:string,body:Record<string,unknown>){
   const {ids,ticket,cast,type}=body

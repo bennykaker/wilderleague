@@ -21,14 +21,13 @@ const movies={
 } as const
 const actors:Record<string,TesterActor>=starters.actors
 const byName=new Map(Object.values(actors).map(actor=>[actor.name,actor.id]))
-type Slate={roles:Map<string,string>;pitch:string}
 async function seed(){
   const db=createServiceClient()
   const rows=[]
   for(const slug of [...tv,...Object.keys(movies)]){
     const roster=await fetchLibraryChallenge(slug)
     if(!isLaunchRoster(roster)||!['tv','movie','film'].includes(roster.libraryType??''))throw Error('Invalid screen roster for '+slug)
-    const slates:Slate[]=[]
+    const slates:Map<string,string>[]=[]
     if(Object.hasOwn(movies,slug)){
       for(const picks of movies[slug as keyof typeof movies]){
         const roles=new Map<string,string>()
@@ -37,18 +36,18 @@ async function seed(){
           if(!id||!roster.roles.some(r=>r.name===role))throw Error('Check '+slug+' / '+role+' / '+name)
           roles.set(role,id)
         }
-        slates.push({roles,pitch:''})
+        slates.push(roles)
       }
     }else{
       const original=programmeRoster('stunt:'+slug)!
       for(const slate of starters.slates[slug as typeof tv[number]]){
-        slates.push({roles:new Map(original.roles.map((role,i)=>[role.name,slate.picks[i]])),pitch:slate.pitch})
+        slates.push(new Map(original.roles.map((role,i)=>[role.name,slate.picks[i]])))
       }
     }
     for(const [slot,slate] of slates.entries()){
-      const roles=roster.roles.filter(role=>slate.roles.has(role.name))
-      const picks=roles.map(role=>actors[slate.roles.get(role.name)!])
-      const snapshot:CastSnapshot={challenge:{...roster,roles},actors:picks,pitch:roles.length===slate.roles.size?slate.pitch:'',
+      const roles=roster.roles.filter(role=>slate.has(role.name))
+      const picks=roles.map(role=>actors[slate.get(role.name)!])
+      const snapshot:CastSnapshot={challenge:{...roster,roles},actors:picks,pitch:'',
         ...(roles.length!==roster.roles.length?{rosterRoles:roster.roles}:{})}
       if(roles.length<2||new Set(picks.map(actor=>actor.id)).size!==roles.length||!fitsEditorialCast(snapshot))throw Error('Check House cast '+slug+' / '+slot)
       rows.push({id:houseCastId('rating-reboot:'+slug,slot),user_id:houseId,challenge_id:roster.id,

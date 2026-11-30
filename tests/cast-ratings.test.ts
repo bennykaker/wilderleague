@@ -25,7 +25,7 @@ test('head-to-head picks rank public casts and retired reactions cannot count as
     const viewer=cookie(voter),owner=cookie(member)
     const guest=store.createGuest(),guestCookie='wl_guest_session='+store.session(guest)
     const challenge:Challenge={...catalogue.challenges[0],id:'custom',title:'Test movie',season:'Movie',pool:'all',roles:[catalogue.challenges[0].roles[0]]}
-    const save=(u:User,n:number,published=true,title=challenge.title)=>store.save(u,{challenge:{...challenge,title},actors:[catalogue.actors[n]],pitch:''},published)
+    const save=(u:User,n:number,published=true,title=challenge.title)=>store.save(u,{challenge:{...challenge,title},actors:[catalogue.actors[n]],pitch:u.id===member.id?'Member note':''},published)
     const a=save(member,0),b=save(guest,1)
     save(voter,2,false);save(guest,3,true,'A different movie')
     assert.equal(await match(owner),null)
@@ -33,6 +33,7 @@ test('head-to-head picks rank public casts and retired reactions cannot count as
     const offer=(await match())!
     assert.deepEqual(offer.cards.map(c=>c.id).sort(),[a.id,b.id].sort())
     assert.equal(offer.cards.find(c=>c.id===b.id)?.name,'Guest caster')
+    assert.equal(offer.cards.find(c=>c.id===a.id)?.pitch,'Member note')
     assert.equal(offer.mode,'Reboot')
     assert.equal(offer.cards[0].roleCount,1)
     const base={ids:offer.cards.map(c=>c.id),ticket:offer.ticket}
@@ -48,9 +49,10 @@ test('head-to-head picks rank public casts and retired reactions cannot count as
     assert.equal(await match(viewer),null)
     assert.deepEqual((await room()).best.map(r=>[r.id,r.wins,r.played]),[[a.id,1,1]])
     store.db.prepare("INSERT INTO users VALUES(?,?,?,'','')").run(houseId,'House','house')
-    const house=save({id:houseId,username:'House'},4)
+    const house=store.save({id:houseId,username:'House'},{challenge,actors:[catalogue.actors[4]],pitch:'Legacy House text'},true)
+    assert.equal(store.cast(house.id)!.snapshot.pitch,'')
     const other=(await match(viewer))!
-    assert(other.cards.some(c=>c.id===house.id&&c.house&&c.name==='House cast'))
+    assert(other.cards.some(c=>c.id===house.id&&c.house&&c.name==='House cast'&&c.pitch===''))
     const pickHouse={ids:other.cards.map(c=>c.id),ticket:other.ticket,cast:house.id}
     assert.equal((await post({...pickHouse,type:'choose'},viewer)).status,200)
     assert(!(await room()).best.some(c=>c.house))
@@ -74,17 +76,23 @@ test('voters can skip whole titles and select comparable books separately from s
     add('custom','Another book','Your book · custom characters')
     add('custom','Private book','Your book · custom characters',undefined,false)
     add('custom','Solo book','Your book · custom characters',undefined,true,1)
-    const ask=async(format:string,skipped:string[]=[],title?:string)=>{
+    const ask=async(format:string,skipped:string[]=[],title?:string,extra:Record<string,unknown>={})=>{
       const response=await api(new Request('https://test.example/api/preview/rate-match',{method:'POST',
-        headers:{origin:'https://test.example','content-type':'application/json'},body:JSON.stringify({format,skipped,title})}))
+        headers:{origin:'https://test.example','content-type':'application/json'},body:JSON.stringify({format,skipped,title,...extra})}))
       assert.equal(response.status,200)
-      return await response.json() as import('../lib/competition/model').MatchPage
+      return await response.json() as import('../lib/competition/model').MatchBatch
     }
     const first=(await ask('screen')).match!
     const second=(await ask('screen',[first.titleKey])).match!
     assert.notEqual(first.title,second.title)
     assert.deepEqual([first.medium,second.medium].sort(),['movie','show'])
     assert.equal((await ask('screen',[first.titleKey,second.titleKey])).match,null)
+    const batch=await ask('screen',[],undefined,{count:3})
+    const keys=[batch.match!,...batch.upcoming].map(m=>m.cards.map(c=>c.id).sort().join('|'))
+    assert.equal(new Set(keys).size,3)
+    const rest=await ask('screen',[],undefined,{count:3,excludePairs:keys})
+    assert(rest.match&&!keys.includes(rest.match.cards.map(c=>c.id).sort().join('|')))
+    assert.deepEqual(rest.upcoming,[])
     const {books}=await ask('books',[first.titleKey,second.titleKey])
     assert.deepEqual(books.map(b=>[b.title,b.author]),[['Another book',''],['Guards! Guards!','Terry Pratchett']])
     const selected=(await ask('books',[],books[1].key)).match!

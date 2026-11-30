@@ -29,7 +29,7 @@ export function play(q:Query,cmd:Command,now=new Date(),random=Math.random):Repl
   if(cmd.kind==='seed'){
     if(cmd.houses.length<3||cmd.houses.length>4)throw Error('A challenge needs three or four House casts.')
     q('INSERT OR IGNORE INTO arenas VALUES(?,?,?)',cmd.arena.id,cmd.arena.title,cmd.arena.label)
-    for(const cast of cmd.houses)q('INSERT OR IGNORE INTO entries VALUES(?,?,?,?,?)',cast.id,cmd.arena.id,'','House cast',JSON.stringify(cast))
+    for(const cast of cmd.houses)q('INSERT OR IGNORE INTO entries VALUES(?,?,?,?,?)',cast.id,cmd.arena.id,'','House cast',JSON.stringify({...cast,pitch:''}))
     return {}
   }
   if(cmd.kind==='enter'){
@@ -50,7 +50,7 @@ export function play(q:Query,cmd:Command,now=new Date(),random=Math.random):Repl
   function showPair(id:string,left:string,right:string):Pair{
     const entries=[left,right].map(value=>{
       const row=q('SELECT name,owner,lineup FROM entries WHERE id=?',value)[0]
-      return {...JSON.parse(String(row.lineup)),name:String(row.name),house:!row.owner} as Entry
+      return {...JSON.parse(String(row.lineup)),...(!row.owner?{pitch:''}:{}),name:String(row.name),house:!row.owner} as Entry
     }) as [Entry,Entry]
     return {id,entries,exhibition:entries.some(e=>e.house)}
   }

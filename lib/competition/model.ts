@@ -7,6 +7,9 @@ export type Candidate = {medium:Medium; id:string; owner:string; challenge:strin
 export type Card = {id:string; roleCount:number; name:string; house:boolean; picks:CastPick[]; pitch:string}
 export type Match = {medium:Medium; titleKey:string; title:string; mode:string; brief:string; cards:[Card,Card]; ticket:string}
 export type MatchPage = {books:BookOption[]; match:Match|null; signedIn:boolean}
+export type MatchBatch = MatchPage & {upcoming:Match[]}
+export const preloadCount=3
+export const matchupKey=(match:Match)=>pairKey(match.cards[0].id,match.cards[1].id)
 export type Rank = {id:string; wins:number; played:number}
 export type RoomRow = Rank & {title:string; name:string; house:boolean; lead:string; role:string}
 export type Room = {best:RoomRow[]; house:RoomRow[]}

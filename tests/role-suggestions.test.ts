@@ -61,7 +61,7 @@ test('all featured TV examples follow the editorial casting rule',async()=>{
     if(id.startsWith('free:'))continue
     const challenge=programmeRoster(id.startsWith('stunt:')?id:'stunt:'+id)!
     for(const slate of slates){
-      assert.ok(fitsEditorialCast({challenge,actors:slate.picks.map(id=>actors[id]),pitch:slate.pitch}),id)
+      assert.ok(fitsEditorialCast({challenge,actors:slate.picks.map(id=>actors[id]),pitch:''}),id)
     }
   }
 })

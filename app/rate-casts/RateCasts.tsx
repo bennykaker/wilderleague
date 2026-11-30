@@ -2,7 +2,8 @@
 import Link from 'next/link'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {castingRule} from '../../lib/tester/launch-casting'
-import type {BookOption,Match,MatchPage,RatingFormat} from '../../lib/competition/model'
+import {MatchQueue} from '../../lib/competition/match-queue'
+import type {BookOption,Match,MatchPage,MatchBatch,RatingFormat} from '../../lib/competition/model'
 import ActorPortrait from '../tester/ActorPortrait'
 import MemberSignIn from '../tester/MemberSignIn'
 import {gameRequest} from '../throwdown/client'
@@ -24,29 +25,38 @@ function BookFinder({books,choose,disabled}:{books:BookOption[];choose:(key:stri
 }
 export default function RateCasts({format}:{format:RatingFormat}){
   const [page,setPage]=useState<MatchPage|null>(null)
-  const [picked,setPicked]=useState(''),[message,setMessage]=useState(''),[loading,setLoading]=useState(true)
+  const [receipt,setReceipt]=useState(''),[message,setMessage]=useState(''),[loading,setLoading]=useState(true)
   const [voting,setVoting]=useState(false)
   const busy=loading||voting
   const [pendingPick,setPendingPick]=useState<string|null>(null),[stale,setStale]=useState(false)
   const lock=useRef(false),heading=useRef<HTMLHeadingElement>(null)
   const [skipped,setSkipped]=useState<string[]>([]),[requested,setRequested]=useState<string>()
-  const request=useRef<AbortController|null>(null)
+  const queue=useRef<MatchQueue|null>(null)
+  const [warm,setWarm]=useState<Match[]>([])
   const storageKey='wilderleague.rating.skipped.'+format
-  const next=useCallback(async(excluded:string[],title?:string,focus=false)=>{
-    request.current?.abort()
-    const controller=new AbortController()
-    request.current=controller
-    setRequested(title)
-    setLoading(true);setMessage('');setPicked('');setStale(false);setPendingPick(null)
+  const advance=useCallback(async(active:MatchQueue,focus:boolean)=>{
+    setLoading(true);setMessage('');setStale(false);setPendingPick(null)
     try{
-      const data=await gameRequest<MatchPage>('rate-match',{format,skipped:excluded,title},controller.signal)
-      if(controller.signal.aborted)return
+      const data=await active.next()
+      if(queue.current!==active)return
       setPage(data)
-      if(focus)requestAnimationFrame(()=>heading.current?.focus())
+      if(focus)requestAnimationFrame(()=>{
+        if(queue.current!==active)return
+        heading.current?.focus({preventScroll:true})
+        heading.current?.scrollIntoView({block:'start'})
+      })
     }catch(e){
-      if(!controller.signal.aborted){setPage(null);setMessage(e instanceof Error?e.message:'Unable to load casts.')}
-    }finally{if(!controller.signal.aborted)setLoading(false)}
-  },[format])
+      if(queue.current===active){setPage(null);setMessage(e instanceof Error?e.message:'Unable to load casts.')}
+    }finally{if(queue.current===active)setLoading(false)}
+  },[])
+  const next=useCallback((excluded:string[],title?:string,focus=false)=>{
+    queue.current?.close()
+    const active=new MatchQueue((count,excludePairs,signal)=>
+      gameRequest<MatchBatch>('rate-match',{format,skipped:excluded,title,count,excludePairs},signal),setWarm)
+    queue.current=active
+    setPage(null);setWarm([]);setRequested(title)
+    return advance(active,focus)
+  },[format,advance])
   useEffect(()=>{
     let savedKeys:string[]=[]
     try{
@@ -55,20 +65,26 @@ export default function RateCasts({format}:{format:RatingFormat}){
     }catch{/* The current tab can still skip titles when storage is unavailable. */}
     setSkipped(savedKeys)
     void next(savedKeys)
-    return ()=>request.current?.abort()
+    return ()=>{queue.current?.close();queue.current=null}
   },[next,storageKey])
   function changeSkipped(keys:string[]){
-    setSkipped(keys)
+    setReceipt('');setSkipped(keys)
     try{sessionStorage.setItem(storageKey,JSON.stringify(keys))}catch{/* Skipping still works for this visit. */}
     void next(keys,undefined,true)
   }
-  async function submit(cast:string,match:Match){
+  async function submit(cast:string,match:Match,signedInNow=false){
+    const active=queue.current
+    if(!active)return
     if(lock.current)return
-    lock.current=true;setVoting(true);setMessage('')
+    lock.current=true;setVoting(true);setMessage('');setReceipt('')
     try{
       await gameRequest('rate-casts',{type:'choose',cast,ids:match.cards.map(c=>c.id),ticket:match.ticket})
-      setPicked(cast)
+      if(queue.current!==active)return
+      setReceipt('Vote counted for '+match.title+'.')
+      if(signedInNow)await next(skipped,requested,true)
+      else await advance(active,true)
     }catch(e){
+      if(queue.current!==active)return
       const status=(e as {status?:number}).status
       if(status===401)setPendingPick(cast)
       else {setMessage(e instanceof Error?e.message:'Your vote could not be saved.');setStale(status===409)}
@@ -81,7 +97,10 @@ export default function RateCasts({format}:{format:RatingFormat}){
   }
   const alert=message&&<p role="alert">{message}</p>
   return <>
-    {format==='books'&&page&&<BookFinder books={page.books} disabled={busy} choose={key=>void next(skipped,key,true)}/>}
+    <span className="rating-receipt" role="status">{receipt}</span>
+    {warm.length>0&&<div hidden aria-hidden="true">{warm.flatMap(round=>round.cards.flatMap(card=>
+      card.picks.slice(0,2).map((pick,i)=><ActorPortrait key={round.ticket+card.id+i} compact eager name={pick.actor} src={pick.image}/>)))}</div>}
+    {format==='books'&&page&&<BookFinder books={page.books} disabled={busy} choose={key=>{setReceipt('');void next(skipped,key,true)}}/>}
     {busy&&!match?<p role="status">Finding two casts…</p>:!match?<section aria-live="polite">{alert}{page?
       <><h2 ref={heading} tabIndex={-1}>{requested?'No more pairs for this book.':skipped.length?'No more titles to show.':'You’re all caught up.'}</h2>
         <p>More matchups appear when new casts go public.</p>
@@ -91,29 +110,29 @@ export default function RateCasts({format}:{format:RatingFormat}){
       <button type="button" onClick={()=>void next(skipped,requested)}>Try again</button>}</section>:
     <section aria-label="Cast matchup" aria-busy={busy}><div className="lineup-heading">
       <div><h2 ref={heading} tabIndex={-1}>{match.title}</h2><span>{match.mode}{match.brief&&' · '+match.brief}</span></div>
-      {!picked&&<button className="skip-title" type="button" disabled={busy} onClick={()=>changeSkipped([...new Set([...skipped,match.titleKey])])}>{loading?'Finding two casts…':skipText[match.medium]}</button>}
+      <button className="skip-title" type="button" disabled={busy} onClick={()=>changeSkipped([...new Set([...skipped,match.titleKey])])}>{loading?'Finding two casts…':skipText[match.medium]}</button>
     </div>
     <p>{castingRule} Casters can submit after one pick.</p>
     <div className="duel-grid" id="compared-casts">{match.cards.map((card,i)=>{
       const letter=i===0?'A':'B'
-      return <article key={card.id} className={'duel-card'+(picked===card.id?' duel-picked':'')} aria-label={'Cast '+letter}>
+      return <article key={card.id} className="duel-card" aria-label={'Cast '+letter}>
         <h3>Cast {letter}</h3><p className="duel-byline">{card.house?'House cast':('Cast by '+card.name)} · {card.picks.length} of {card.roleCount} {card.roleCount===1?'role':'roles'} cast</p>
         <ul className="duel-credits">{card.picks.map((pick,k)=><li key={k}>
           <ActorPortrait compact className="duel-photo" name={pick.actor} src={pick.image}/>
           <span><small>{pick.role}</small><strong>{pick.actor}</strong></span>
         </li>)}</ul>
-        {card.pitch&&<blockquote>{card.pitch}</blockquote>}
+        {!card.house&&card.pitch&&<blockquote>{card.pitch}</blockquote>}
         <div className="rating-pick">
-          <button type="button" className="primary" disabled={busy||!!picked||stale} onClick={()=>pick(card.id)}>
-            {picked===card.id?'✓ Your pick':'Pick cast '+letter}</button>
+          <button type="button" className="primary" disabled={busy||stale} onClick={()=>pick(card.id)}>
+            Pick cast {letter}</button>
         </div>
       </article>
     })}</div>
-    {alert}<div className="round-controls"><span role="status">{picked?'Vote counted.':''}</span>
-      {(picked||stale)&&<button type="button" className="primary" disabled={busy} onClick={()=>void next(skipped,requested,true)}>Next pair →</button>}
-    </div>
+    {alert}{stale&&<div className="round-controls">
+      <button type="button" className="primary" disabled={busy} onClick={()=>void next(skipped,requested,true)}>Load another pair →</button>
+    </div>}
     {pendingPick&&<MemberSignIn title="Sign in to rate casts" close={()=>setPendingPick(null)} done={()=>{
-      setPage(prev=>prev?{...prev,signedIn:true}:prev);setPendingPick(null);void submit(pendingPick,match)
+      setPage(prev=>prev?{...prev,signedIn:true}:prev);setPendingPick(null);void submit(pendingPick,match,true)
     }}/>}
   </section>}
   </>

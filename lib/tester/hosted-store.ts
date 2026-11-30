@@ -133,11 +133,11 @@ export class HostedStore{
  async seedReviewedExamples(board:Challenge, casts:CastRecord[]) {
   if(!board.roles.some(role=>reviewedPicks(board.title,role.name)))return false
   const key=board.id.startsWith('weekly:')?weeklySource(board.id):board.id
-  const slates:Record<string,{picks:string[];pitch:string}[]>=starters.slates
+  const slates:Record<string,{picks:string[]}[]>=starters.slates
   const actors:Record<string,CastSnapshot['actors'][number]>=starters.actors
   if(!key||!Object.hasOwn(slates,key))return false
   const rows=slates[key].map((slate,slot)=>{
-    const snapshot={challenge:board,actors:slate.picks.map(id=>actors[id]),pitch:slate.pitch}
+    const snapshot={challenge:board,actors:slate.picks.map(id=>actors[id]),pitch:''}
     if(!fitsEditorialCast(snapshot))throw Error('Invalid editorial lineup for '+board.id)
     return {id:houseCastId(board.id,slot+5),user_id:houseId,challenge_id:board.id,
       fingerprint:'reviewed-v1-'+(slot+1),snapshot,published:true}
@@ -162,7 +162,7 @@ export class HostedStore{
     if(!slot||!fitsEditorialCast(snapshot)||snapshot.challenge.roles.length!==week.roles.length||
       !week.roles.every((role,i)=>role.name===snapshot.challenge.roles[i].name))return []
     return [{id:houseCastId(week.id,Number(slot[1])-1),user_id:houseId,challenge_id:week.id,
-      fingerprint:row.fingerprint,snapshot:{...snapshot,challenge:week},published:true}]
+      fingerprint:row.fingerprint,snapshot:{...snapshot,challenge:week,pitch:''},published:true}]
   })
   if(!rows.length)return
   const write=await this.client.from('wl_beta_casts').upsert(rows,{onConflict:'id',ignoreDuplicates:true})

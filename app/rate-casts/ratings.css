@@ -19,3 +19,4 @@
 .rating-book-finder small,.lineup-heading>div>span{display:block;color:var(--lavender);margin-top:4px}
 .cast-pages .skip-title{min-height:44px}
 .cast-pages button+.ratings-link{margin-left:12px}
+.rating-receipt:not(:empty){display:block;margin-top:10px;color:var(--lavender);font-size:.875rem}
