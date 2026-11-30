@@ -1,5 +1,5 @@
 import {isLaunchRoster,titleFormat} from './launch-casting'
-import {openMatch,recordRating,bestCastRoom} from '../competition/service'
+import {matchFilter,openMatch,recordRating,bestCastRoom} from '../competition/service'
 import {clientAddress} from './client-address'
 import {fitsEditorialCast} from './editorial-casting'
 import {houseId} from './board-programme'
@@ -85,6 +85,7 @@ export function createTesterApi(store:TesterStore|HostedStore,catalogue:()=>Prom
   // This local preview is not behind a trusted proxy. Ignore caller-supplied IP headers.
   const visitor=store instanceof HostedStore?(clientAddress(req)):'local-preview'
   const cookie=(value:string,age:number,name=COOKIE)=>`${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${url.protocol==='https:'?'; Secure':''}`
+  if(action==='rate-match')return json(await openMatch(store,user?.id??'',await guestId(),matchFilter(body)))
   if(action==='rate-casts'){
    if(body.type==='hear')throw new StoreError('This voting option has been retired. Refresh the page to continue.',410)
    const member=requireUser()

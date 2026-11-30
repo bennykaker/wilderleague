@@ -57,3 +57,44 @@ test('head-to-head picks rank public casts and retired reactions cannot count as
     assert.deepEqual((await room()).house.map(c=>[c.id,c.wins]),[[house.id,1]])
   }finally{store.close();process.chdir(cwd);rmSync(dir,{recursive:true,force:true})}
 })
+
+test('voters can skip whole titles and select comparable books separately from screen adaptations',async()=>{
+  const store=new TesterStore(':memory:'),cwd=process.cwd(),dir=mkdtempSync(path.join(tmpdir(),'wl-format-'))
+  process.chdir(dir)
+  try{
+    const api=createTesterApi(store,async()=>catalogue)
+    const users=[store.createGuest(),store.createGuest(),store.createGuest()]
+    const add=(id:string,title:string,season:string,kind?:string,published=true,count=2)=>{
+      const challenge={...catalogue.challenges[0],pool:'all',id,title,season,libraryType:kind,roles:catalogue.challenges[0].roles.slice(0,1)}
+      users.slice(0,count).forEach((user,i)=>store.save(user,{challenge,actors:[catalogue.actors[i]],pitch:''},published))
+    }
+    add('free:tv-guards','Guards! Guards!','Main cast','tv',true,3)
+    add('custom','A film','Your movie · custom characters')
+    add('free:book-terry-pratchett-guards-guards','Guards! Guards!','Terry Pratchett · Fantasy')
+    add('custom','Another book','Your book · custom characters')
+    add('custom','Private book','Your book · custom characters',undefined,false)
+    add('custom','Solo book','Your book · custom characters',undefined,true,1)
+    const ask=async(format:string,skipped:string[]=[],title?:string)=>{
+      const response=await api(new Request('https://test.example/api/preview/rate-match',{method:'POST',
+        headers:{origin:'https://test.example','content-type':'application/json'},body:JSON.stringify({format,skipped,title})}))
+      assert.equal(response.status,200)
+      return await response.json() as import('../lib/competition/model').MatchPage
+    }
+    const first=(await ask('screen')).match!
+    const second=(await ask('screen',[first.titleKey])).match!
+    assert.notEqual(first.title,second.title)
+    assert.deepEqual([first.medium,second.medium].sort(),['movie','show'])
+    assert.equal((await ask('screen',[first.titleKey,second.titleKey])).match,null)
+    const {books}=await ask('books',[first.titleKey,second.titleKey])
+    assert.deepEqual(books.map(b=>[b.title,b.author]),[['Another book',''],['Guards! Guards!','Terry Pratchett']])
+    const selected=(await ask('books',[],books[1].key)).match!
+    assert.equal(selected.title,'Guards! Guards!')
+    assert.equal(selected.medium,'book')
+    assert.deepEqual((await ask('books',[selected.titleKey])).books.map(b=>b.title),['Another book'])
+    assert.equal((await ask('books',[selected.titleKey],selected.titleKey)).match,null)
+    assert.equal((await ask('screen',[],selected.titleKey)).match,null)
+    assert((await ask('books',[],selected.titleKey)).match)
+    const room:Room=await (await api(new Request('https://test.example/api/preview/best-cast-room'))).json()
+    assert.deepEqual([room.best,room.house],[[],[]])
+  }finally{store.close();process.chdir(cwd);rmSync(dir,{recursive:true,force:true})}
+})
