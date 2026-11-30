@@ -117,6 +117,9 @@ test('partial lineups identify originals by role and align both replacement pick
   const [s]=castCredits({challenge:{...challenge,roles:[sam]},actors:[catalogue.actors[1]],pitch:''})
   assert.equal(d.originalImage,'/diane.webp')
   assert.equal(d.originalActor,'Shelley Long')
+  const oldRole=character('phil','Phil the Bar Patron','Phil Perlman','')
+  const [historical]=castCredits({challenge:{...challenge,roles:[oldRole]},actors:[catalogue.actors[0]],pitch:''})
+  assert.ok(historical.originalImage)
   const rows=comparisonRows([d],[s,{...d,actor:'Another pick'}])
   assert.deepEqual(rows.map(r=>[r.role,r.original?.originalActor,r.picks.map(p=>p?.actor??null)]),[
     ['Diane Chambers','Shelley Long',[d.actor,'Another pick']],['Sam Malone','Ted Danson',[null,s.actor]]])

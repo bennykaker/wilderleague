@@ -1,9 +1,15 @@
+import originalPhotos from '../../data/actor-portraits/originals.json'
 import type {CastSnapshot,TesterRole} from './model'
 import type {Pick as CastPick} from '../throwdown/model'
 
+const cataloguePortraits:Record<string,string>=originalPhotos
+export function originalPortrait(name:string){
+  return Object.hasOwn(cataloguePortraits,name)?cataloguePortraits[name]:''
+}
+
 export function castCredit(role:TesterRole,actor:{name:string;image?:string}):CastPick{
   return {role:role.name,actor:actor.name,image:actor.image||'',
-    ...(role.originalActor?{originalActor:role.originalActor,originalImage:role.originalImage||''}:{})}
+    ...(role.originalActor?{originalActor:role.originalActor,originalImage:role.originalImage||originalPortrait(role.originalActor)}:{})}
 }
 
 export function castCredits(snapshot:CastSnapshot){
